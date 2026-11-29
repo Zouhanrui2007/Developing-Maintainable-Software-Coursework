@@ -7,10 +7,10 @@ import java.util.ArrayList;
 import java.util.Random;
 
 public class Obstacle {
-    private Color color = Color.BLACK;
-    private ArrayList<Point> obstacles = new ArrayList<>();
-    private int x;
-    private int y;
+    private final Color color = Color.BLACK;
+    private final ArrayList<Point> obstacles = new ArrayList<>();
+    private final int x;
+    private final int y;
 
     public Obstacle(int x, int y) {
        this.x = x;
@@ -22,14 +22,28 @@ public class Obstacle {
             return;
         }
         Random rnd = new Random();
-        Point p;
-        for (int i=0; i<amount; i++) {
-            do {
-                p = new Point(rnd.nextInt(x) + 1, rnd.nextInt(y));
-            } while (coin.getPos().equals(p) || snake.getBody().contains(p) || snake.getHead().equals(p));
-            obstacles.add(p);
+        ArrayList<Point> positions = new ArrayList<>();
+
+        for (int row = 0; row < y; row++) {
+            for (int col = 0; col < x; col++) {
+                positions.add(new Point(col, row));
+            }
         }
-    }
+        int added = 0;
+
+        while (added < amount && !positions.isEmpty()) {
+            int index = rnd.nextInt(positions.size());
+            Point p = positions.remove(index);
+
+            if (p.equals(snake.getHead()) || snake.getBody().contains(p)
+                    || obstacles.contains(p) || p.equals(coin.getPos())) {
+                continue;
+            }
+
+            obstacles.add(p);
+            added++;
+        }
+        }
 
     public Color getColor() {
         return color;
