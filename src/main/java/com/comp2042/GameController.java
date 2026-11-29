@@ -101,9 +101,10 @@ public class GameController {
             gameView.scoreLabel.setText("Score: " + game.getScorePoints());
         }
 
-        if (event.getCode().equals(KeyCode.PLUS)) {
+        KeyCode code = event.getCode();
+        if (code == KeyCode.EQUALS) {       //plus + is not effective
             gameView.scaleToFullscreen(true, stage, obstacle, snake, coin);
-            gameView.gameOverLabel.setStyle("-fx-font-size: 50;");
+            gameView.gameOverLabel.setStyle("-fx-font-size: 50;");      //the snake become so big
             gameView.gameWonLabel.setStyle("-fx-font-size: 50;");
             gameView.scoreLabel.setStyle("-fx-font-size: 35;");
         }
@@ -169,7 +170,7 @@ public class GameController {
             int ran = rnd.nextInt(12);
             if (ran == 1) {
                 coin = new GoldCoin(game.getWidth(), game.getHeight(), snake, obstacle);
-            } else if (ran == 2) {      //2 ran==1? the rainbowcoin will not appear
+            } else if (ran == 2) {      //2 ran==1? the rainbow coin will not appear
                 coin = new RainbowCoin(game.getWidth(), game.getHeight(), snake, obstacle);
             } else if (ran == 3) {
                 coin = new BlueCoin(game.getWidth(), game.getHeight(), snake, obstacle);

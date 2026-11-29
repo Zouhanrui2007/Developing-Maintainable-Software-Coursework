@@ -93,7 +93,11 @@ public class GameView {
         gc.setFill(game.getColor());
         gc.fillRect(0, 0, gridCanvas.getWidth(), gridCanvas.getHeight());
 
-        gc.drawImage(coin.getImage(), (coin.getPos().x * game.getMultiplier()) * fullScale, (coin.getPos().y * game.getMultiplier()) * fullScale, game.getMultiplier() * fullScale - 3 * fullScale, game.getMultiplier() * fullScale - 3 * fullScale);
+        gc.drawImage(coin.getImage(),
+                (coin.getPos().x * game.getMultiplier()) * fullScale,
+                (coin.getPos().y * game.getMultiplier()) * fullScale,
+                game.getMultiplier() * fullScale - 3 * fullScale,
+                game.getMultiplier() * fullScale - 3 * fullScale);
 
         int bodyIndex = 0;
         for (Point point : snake.getBody()) {
@@ -105,7 +109,10 @@ public class GameView {
 
         gc.setFill(obstacle.getColor());
         for (Point point : obstacle.getObstacles()) {
-            gc.fillRect(point.x * game.getMultiplier() * fullScale, point.y * game.getMultiplier() * fullScale, game.getMultiplier() * fullScale, game.getMultiplier() * fullScale);
+            gc.fillRect(point.x * game.getMultiplier() * fullScale,
+                    point.y * game.getMultiplier() * fullScale,
+                    game.getMultiplier() * fullScale,
+                    game.getMultiplier() * fullScale);
         }
     }
 
@@ -113,7 +120,11 @@ public class GameView {
         gc.setFill(game.getColor());
         gc.fillRect(0, 0, gridCanvas.getWidth(), gridCanvas.getHeight());
 
-        gc.drawImage(coin.getImage(), (coin.getPos().x * game.getMultiplier()) * fullScale, (coin.getPos().y * game.getMultiplier()) * fullScale, game.getMultiplier() * fullScale - 3 * fullScale, game.getMultiplier() * fullScale - 3 * fullScale);
+        gc.drawImage(coin.getImage(),
+                (coin.getPos().x * game.getMultiplier()) * fullScale,
+                (coin.getPos().y * game.getMultiplier()) * fullScale,
+                game.getMultiplier() * fullScale - 3 * fullScale,
+                game.getMultiplier() * fullScale - 3 * fullScale);
 
         int bodyIndex = 0;
         for (Point point : snake.getBody()) {
@@ -129,7 +140,11 @@ public class GameView {
         SnapshotParameters params = new SnapshotParameters();
         params.setFill(Color.TRANSPARENT);
         Image rotatedImage = snake.getImageViewHead().snapshot(params, null);
-        gc.drawImage(rotatedImage, (snake.getHead().x * game.getMultiplier()) * fullScale, (snake.getHead().y * game.getMultiplier()) * fullScale, game.getMultiplier() * fullScale * fullScale, game.getMultiplier() * fullScale * fullScale);
+        gc.drawImage(rotatedImage,
+                (snake.getHead().x * game.getMultiplier()) * fullScale,
+                (snake.getHead().y * game.getMultiplier()) * fullScale,
+                game.getMultiplier() * fullScale,       //why two full scale?
+                game.getMultiplier() * fullScale );
     }
 
     private void drawBody(Snake snake, Point point, int index) {
@@ -170,7 +185,11 @@ public class GameView {
             turnArray[(int) snake.getBody().get(0).getX()][(int) snake.getBody().get(0).getY()] = 0;
         }
 
-        gc.drawImage(rotatedImage, (point.x * game.getMultiplier()) * fullScale, (point.y * game.getMultiplier()) * fullScale, game.getMultiplier() * fullScale * fullScale, game.getMultiplier() * fullScale * fullScale);
+        gc.drawImage(rotatedImage,
+                (point.x * game.getMultiplier()) * fullScale,
+                (point.y * game.getMultiplier()) * fullScale,
+                game.getMultiplier() * fullScale,
+                game.getMultiplier() * fullScale);      //delete 1 full scale
     }
 
     public void turnDir(Snake snake) {
