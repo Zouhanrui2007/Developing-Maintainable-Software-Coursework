@@ -11,27 +11,20 @@ import javafx.stage.Stage;
 import javafx.util.Duration;
 
 import java.io.File;
+import java.net.URI;
 import java.util.Random;
 
 public class GameController {
     private Snake snake;
     private Coin coin;
-    private GameView gameView;
-    private Game game;
-    private Stage stage;
-    private String coinSoundPath = "resources/views/res/coinSound.wav";
-    private Obstacle obstacle;
+    private final GameView gameView;
+    private final Game game;
+    private final Stage stage;
+    private final MediaPlayer coinPlayer;
+    private final Obstacle obstacle;
 
-    public static KeyCode key = KeyCode.LEFT;
-    public static KeyCode lastKey = KeyCode.LEFT;
+    private KeyCode key = KeyCode.LEFT;
     private boolean keyPressed = false;
-
-    private int legacyScoreMultiplier = 2;
-
-    private void calculateBonusScore() {
-        int bonus = game.getScorePoints() * legacyScoreMultiplier;
-        System.out.println("Bonus score: " + bonus);
-    }
 
     public GameController(Snake snake, Coin coin, Game game, GameView gameView, Obstacle obstacle, Stage stage) {
         this.snake = snake;
@@ -41,6 +34,22 @@ public class GameController {
         this.stage = stage;
 
         this.obstacle = obstacle;
+        String coinSoundPath = "/resources/views/res/coinSound.wav";
+        var soundUrl = GameController.class.getResource(coinSoundPath);
+        if (stage == null || soundUrl == null) {
+            coinPlayer = null;
+        } else {
+            URI source = URI.create(soundUrl.toExternalForm());
+            boolean available = !"file".equals(source.getScheme()) || new File(source).isFile();
+            coinPlayer = available ? new MediaPlayer(new Media(source.toString())) : null;
+
+            if (coinPlayer != null) {
+                stage.setOnHidden(event -> {
+                    animation.stop();
+                    coinPlayer.dispose();
+                });
+            }
+        }
         animation.setCycleCount(Animation.INDEFINITE);
         animation.setRate(game.getSpeed());
     }
@@ -51,38 +60,45 @@ public class GameController {
     void advanceTurn() {
         if (snake.getDead() || game.gameWon()) {
             return;
-        } else {        //I want change move method to wasd
-
-            if (key.equals(KeyCode.LEFT)) {
-                snake.move('L');
-            } else if (key.equals(KeyCode.RIGHT)) {
-                snake.move('R');
-            } else if (key.equals(KeyCode.UP)) {
-                snake.move('U');
-            } else if (key.equals(KeyCode.DOWN)) {
-                snake.move('D');
-            }
-
-            if (!snake.getDead() && snake.ateCoin(coin)) {
-                powerCoin();
-                game.incScore();
-                if (game.gameWon()) {
-                    animation.stop();    //stop future turns and let turn display the final score
-                } else {
-                    newCoin();
-                }
-            }
-
-            keyPressed = false;
-
-            if (!snake.getDead() || snake.hitSelf()) {
-                gameView.drawGrid(coin, snake, obstacle, gameView.gc, false, 0);
-            }
-
-            gameView.gameWon();
-            gameView.gameOver(snake);
-            gameView.updateScoreLabel();
         }
+
+
+        //I want change move method to wasd
+        if (key.equals(KeyCode.LEFT)) {
+            snake.move('L');
+        } else if (key.equals(KeyCode.RIGHT)) {
+            snake.move('R');
+        } else if (key.equals(KeyCode.UP)) {
+            snake.move('U');
+        } else if (key.equals(KeyCode.DOWN)) {
+            snake.move('D');
+        }
+
+        if (snake.getDead()) {
+            animation.stop();
+        } else if (snake.ateCoin(coin)) {
+            powerCoin();
+            game.incScore();
+            if (coinPlayer != null) {
+                coinPlayer.seek(Duration.ZERO);
+                coinPlayer.play();
+            }
+            if (game.gameWon()) {
+                animation.stop();    //stop future turns and let turn display the final score
+            } else {
+                newCoin();
+            }
+        }
+
+        keyPressed = false;
+
+        if (!snake.getDead() || snake.hitSelf()) {
+            gameView.drawGrid(coin, snake, obstacle, gameView.gc);
+        }
+
+        gameView.gameWon();
+        gameView.gameOver(snake);
+        gameView.updateScoreLabel();
     }
 
     public void handle(KeyEvent event) {
@@ -93,12 +109,11 @@ public class GameController {
             animation.play();
         }
 
-
         if (valKey(event.getCode()) && !keyPressed) {
-            lastKey = key;
+            KeyCode previousKey = key;
             key = event.getCode();
             keyPressed = true;
-            gameView.turnDir(snake);
+            gameView.turnDir(snake, previousKey, key);
         }
 
         if (event.getCode().equals(KeyCode.P)) {
@@ -133,14 +148,16 @@ public class GameController {
     }
 
     private boolean valKey(KeyCode key) {
-        if (!key.isArrowKey()) return false;
+        if (!key.isArrowKey()) {
+            return false;
+        }
         else {
             if (key.equals(KeyCode.LEFT)) if (!this.key.equals(KeyCode.RIGHT)) return true;
             if (key.equals(KeyCode.RIGHT)) if (!this.key.equals(KeyCode.LEFT)) return true;
             if (key.equals(KeyCode.DOWN)) if (!this.key.equals(KeyCode.UP)) return true;  //snake cannot go down when it is up
             if (key.equals(KeyCode.UP)) return !this.key.equals(KeyCode.DOWN);
-            return false;
         }
+        return false;
     }
 
     private void reset() {
@@ -151,19 +168,18 @@ public class GameController {
         snake = new Snake(game.getWidth(), game.getHeight(), game.isNoBorder(), obstacle);
         coin = new Coin(game.getWidth(), game.getHeight(), snake, obstacle);
 
-        int unusedObstacleCount = new Random().nextInt(game.getWidth() * game.getHeight() / 20) + 3;
-
         animation.setRate(game.getSpeed());
         key = KeyCode.LEFT;
         keyPressed = false;
         game.resetScore();
         obstacle.reset();
+        gameView.resetTurns();
 
         gameView.gameWon();
         gameView.gameOver(snake);
         gameView.updateScoreLabel();
 
-        gameView.drawGrid(coin, snake, obstacle, gameView.gc, false, 0);
+        gameView.drawGrid(coin, snake, obstacle, gameView.gc);
     }
 
     private void powerCoin() {
@@ -183,7 +199,7 @@ public class GameController {
                 coin = new RainbowCoin(game.getWidth(), game.getHeight(), snake, obstacle);
             } else if (ran == 3) {
                 coin = new BlueCoin(game.getWidth(), game.getHeight(), snake, obstacle);
-            } else if (ran == 4 && obstacle.getObstacles().size() == 0) {
+            } else if (ran == 4 && obstacle.getObstacles().isEmpty()) {
                 coin = new SilverCoin(game.getWidth(), game.getHeight(), snake, obstacle);
             } else {
                 coin = new Coin(game.getWidth(), game.getHeight(), snake, obstacle);

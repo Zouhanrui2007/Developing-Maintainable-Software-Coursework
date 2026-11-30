@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Test;
 import javafx.application.Platform;
 import javafx.scene.Group;
 import javafx.scene.Scene;
-import javafx.scene.input.KeyCode;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -86,21 +85,15 @@ class GameTest {
             GameController controller =
                     new GameController(snake, coin, game, view, obstacles, null);
 
-            KeyCode oldKey = GameController.key;
-            try {
-                GameController.key = KeyCode.LEFT;
-                controller.advanceTurn();
+            controller.advanceTurn();
 
-                assertTrue(game.gameWon());
-                assertTrue(view.gameWonLabel.isVisible());
-                assertEquals("Score: 5", view.scoreLabel.getText());
+            assertTrue(game.gameWon());
+            assertTrue(view.gameWonLabel.isVisible());
+            assertEquals("Score: 5", view.scoreLabel.getText());
 
-                controller.advanceTurn();
-                assertEquals(new Point(0, 0), snake.getHead());
-                assertFalse(snake.getDead());
-            } finally {
-                GameController.key = oldKey;
-            }
+            controller.advanceTurn();
+            assertEquals(new Point(0, 0), snake.getHead());
+            assertFalse(snake.getDead());
         });
     }
 
