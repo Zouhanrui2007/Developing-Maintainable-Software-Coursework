@@ -2,6 +2,18 @@ package com.comp2042;
 
 import org.junit.jupiter.api.Test;
 
+import javafx.application.Platform;
+import javafx.scene.Group;
+import javafx.scene.Scene;
+import javafx.scene.input.KeyCode;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.awt.Point;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -44,6 +56,79 @@ class GameTest {
 
         assertEquals(0, game.getScorePoints());
         assertFirstWinAfter(game, 14);
+    }
+
+    @BeforeAll
+    static void startJavaFx() {
+        try {
+            Platform.startup(() -> {});
+        } catch (IllegalStateException alreadyStarted) {
+            // Another test has already started JavaFX.
+        }
+    }
+
+    private static void onFxThread(Runnable test) throws Exception {
+        FutureTask<Void> task = new FutureTask<>(test, null);
+        Platform.runLater(task);
+        task.get(5, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void lastCoinShowsWinAndFinishesTheRound() throws Exception {
+        onFxThread(() -> {
+            Game game = new Game(3, 1, false, 'N');
+            Obstacle obstacles = new Obstacle(3, 1);
+            Snake snake = new Snake(3, 1, false, obstacles);
+            Coin coin = new Coin(3, 1, snake, obstacles);
+
+            GameView view = new GameView(game);
+            view.makeScene(new Scene(new Group(), 60, 20), snake, coin);
+            GameController controller =
+                    new GameController(snake, coin, game, view, obstacles, null);
+
+            KeyCode oldKey = GameController.key;
+            try {
+                GameController.key = KeyCode.LEFT;
+                controller.advanceTurn();
+
+                assertTrue(game.gameWon());
+                assertTrue(view.gameWonLabel.isVisible());
+                assertEquals("Score: 5", view.scoreLabel.getText());
+
+                controller.advanceTurn();
+                assertEquals(new Point(0, 0), snake.getHead());
+                assertFalse(snake.getDead());
+            } finally {
+                GameController.key = oldKey;
+            }
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void blueCoinChecksTheLandingCell(boolean blocked) throws Exception {
+        onFxThread(() -> {
+            Game game = new Game(5, 2, true, 'N');
+            Obstacle obstacles = new Obstacle(5, 2);
+            Snake snake = new Snake(5, 2, false, obstacles);
+            Point landing = new Point(2, 0);
+
+            if (blocked) {
+                obstacles.getObstacles().add(landing);
+            }
+
+            BlueCoin blue = new BlueCoin(5, 2, snake, obstacles);
+            blue.onCollected(snake, game, obstacles);
+            snake.move('D');
+
+            if (blocked) {
+                assertTrue(snake.getDead());
+                assertEquals(new Point(2, 1), snake.getHead());
+            } else {
+                assertFalse(snake.getDead());
+                assertEquals(landing, snake.getHead());
+            }
+        });
     }
 
     private static void assertFirstWinAfter(Game game, int expectedCoins) {
