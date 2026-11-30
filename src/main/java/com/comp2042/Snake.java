@@ -38,12 +38,14 @@ public class Snake {
     }
 
     public void move(char dir) {
-        body.add(new Point(head));
+        Point previousHead = new Point(head);
+        // save the head position so snake can move back when hits an obstacle
+        body.add(previousHead);
         switch (dir) {
             case 'U':
                 snakeDir = 0;
                 head.translate(0, -1);
-                if (borderControl() && (!ignoreBorders && !noBorder) || obstacle.getObstacles().contains(head)) {
+                if (borderControl() && (!ignoreBorders && !noBorder) ){
                     head.translate(0, 1);
                     dead = true;
                 } else if (borderControl() && (ignoreBorders || noBorder)) {
@@ -54,7 +56,7 @@ public class Snake {
             case 'D':
                 snakeDir = 180;
                 head.translate(0, 1);
-                if (borderControl() && (!ignoreBorders && !noBorder) || obstacle.getObstacles().contains(head)) {
+                if (borderControl() && (!ignoreBorders && !noBorder) ) {
                     head.translate(0, -1);
                     dead = true;
                 } else if (borderControl() && (ignoreBorders || noBorder)) {
@@ -65,7 +67,7 @@ public class Snake {
             case 'L':
                 snakeDir = 270;
                 head.translate(-1, 0);
-                if (borderControl() && (!ignoreBorders && !noBorder) || obstacle.getObstacles().contains(head)) {
+                if (borderControl() && (!ignoreBorders && !noBorder) ) {
                     head.translate(1, 0);
                     dead = true;
                 } else if (borderControl() && (ignoreBorders || noBorder)) {
@@ -76,13 +78,19 @@ public class Snake {
             case 'R':
                 snakeDir = 90;
                 head.translate(1, 0);
-                if (borderControl() && (!ignoreBorders && !noBorder) || obstacle.getObstacles().contains(head)) {
+                if (borderControl() && (!ignoreBorders && !noBorder) ) {
                     head.translate(-1, 0);
                     dead = true;
                 } else if (borderControl() && (ignoreBorders || noBorder)) {
                     head.setLocation(0, head.getY());
                 }
                 break;
+        }
+
+        if (!dead && obstacle.getObstacles().contains(head)) {
+            head.setLocation(previousHead);
+            dead = true;
+            return;
         }
 
         if (body.size() > 4 && hitSelf() && !body.get(0).equals(head)) {

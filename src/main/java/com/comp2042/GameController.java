@@ -45,8 +45,11 @@ public class GameController {
         animation.setRate(game.getSpeed());
     }
 
-    private final Timeline animation = new Timeline(new KeyFrame(Duration.seconds(1), event -> {
-        if (snake.getDead()) {
+    private final Timeline animation = new Timeline(
+            new KeyFrame(Duration.seconds(1), event -> advanceTurn()));
+
+    void advanceTurn() {
+        if (snake.getDead() || game.gameWon()) {
             return;
         } else {        //I want change move method to wasd
 
@@ -64,10 +67,10 @@ public class GameController {
                 powerCoin();
                 game.incScore();
                 if (game.gameWon()) {
-                    gameView.drawGrid(coin, snake, obstacle, gameView.gc, false, 0);
-                    return;
+                    animation.stop();    //stop future turns and let turn display the final score
+                } else {
+                    newCoin();
                 }
-                newCoin();
             }
 
             keyPressed = false;
@@ -80,10 +83,16 @@ public class GameController {
             gameView.gameOver(snake);
             gameView.updateScoreLabel();
         }
-    }));
+    }
 
     public void handle(KeyEvent event) {
-        if (event.getCode().isArrowKey()) animation.play();
+        if (event.getCode().isArrowKey()) {
+            if (snake.getDead() || game.gameWon()) {
+                return;
+            }
+            animation.play();
+        }
+
 
         if (valKey(event.getCode()) && !keyPressed) {
             lastKey = key;
