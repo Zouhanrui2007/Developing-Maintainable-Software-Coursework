@@ -30,27 +30,48 @@ public class Obstacle {
             }
         }
         int added = 0;
+        Point coinPosition = coin.getPos();
 
         while (added < amount && !positions.isEmpty()) {
             int index = rnd.nextInt(positions.size());
             Point p = positions.remove(index);
 
-            if (p.equals(snake.getHead()) || snake.getBody().contains(p)
-                    || obstacles.contains(p) || p.equals(coin.getPos())) {
+            if (snake.occupies(p) || p.equals(coinPosition)) {
                 continue;
             }
 
-            obstacles.add(p);
-            added++;
+            if (addObstacle(p)) {
+                added++;
+            }
         }
-        }
+    }
 
     public Color getColor() {
         return color;
     }
 
+    boolean addObstacle(Point position) {
+        if (position.x < 0 || position.x >= x || position.y < 0 || position.y >= y || contains(position)) {
+            return false;
+        }
+        obstacles.add(new Point(position));
+        return true;
+    }
+
+    boolean contains(Point position) {
+        return obstacles.contains(position);
+    }
+
+    int getObstacleCount() {
+        return obstacles.size();
+    }
+
     public ArrayList<Point> getObstacles() {
-        return obstacles;
+        ArrayList<Point> snapshot = new ArrayList<>(obstacles.size());
+        for (Point position : obstacles) {
+            snapshot.add(new Point(position));
+        }
+        return snapshot;
     }
 
     public void reset() {

@@ -3,18 +3,19 @@ package com.comp2042;
 import javafx.scene.paint.Color;
 
 public class Game {
-    private Color color = Color.web("feffe4");
-    private int width;
-    private int height;
+    private final Color color = Color.web("feffe4");
+    private final int width;
+    private final int height;
     private int score;
     private int maxScore;
-    private double multiplier;
+    private final double multiplier;
     private int scorePoints;
     private double speed;
-    private boolean powerUp;
+    private final boolean powerUp;
     private boolean noBorder;
 
     public Game(int x, int y, boolean powerUp, char difficulty) {
+        validateBoardDimensions(x, y);
         if (difficulty == 'E') {
             speed = 8.5;
             noBorder = true;
@@ -29,11 +30,16 @@ public class Game {
         width = x;
         height = y;
         maxScore = x * y - 2;
-        this.powerUp = powerUp;
         if (height > 50) {
             multiplier = 10;
         } else {
             multiplier = 20;
+        }
+    }
+
+    static void validateBoardDimensions(int width, int height) {
+        if (width < 3 || height < 1 || (long) width * height > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("Unsupported board dimensions: " + width + "x" + height);
         }
     }
 

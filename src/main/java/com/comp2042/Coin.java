@@ -3,6 +3,7 @@ package com.comp2042;
 import javafx.scene.image.Image;
 
 import java.awt.Point;
+import java.util.ArrayList;
 import java.util.Random;
 
 public class Coin {
@@ -11,18 +12,20 @@ public class Coin {
     private final Image image = new Image("resources/views/res/redcoin.png");
 
     public Coin(int width, int height, Snake snake, Obstacle obstacle) {
-        Random random = new Random();
-        Point position;
-
-        do {
-            int x = random.nextInt(width);
-            int y = random.nextInt(height);
-            position = new Point(x, y);
-        } while (position.equals(snake.getHead())
-                || snake.getBody().contains(position)
-                || obstacle.getObstacles().contains(position));
-
-        this.pos = position;
+        Game.validateBoardDimensions(width, height);
+        ArrayList<Point> freeCells = new ArrayList<>();
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                Point position = new Point(x, y);
+                if (!snake.occupies(position) && !obstacle.contains(position)) {
+                    freeCells.add(position);
+                }
+            }
+        }
+        if (freeCells.isEmpty()) {
+            throw new IllegalStateException("No free cell for a coin");
+        }
+        pos = freeCells.get(new Random().nextInt(freeCells.size()));
     }
 
     public Point getPos() {
