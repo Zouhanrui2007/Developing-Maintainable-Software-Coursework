@@ -6,6 +6,7 @@ import javafx.animation.Timeline;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.media.Media;
+import javafx.scene.media.MediaException;
 import javafx.scene.media.MediaPlayer;
 import javafx.stage.Stage;
 import javafx.util.Duration;
@@ -34,24 +35,36 @@ public class GameController {
         this.stage = stage;
 
         this.obstacle = obstacle;
-        String coinSoundPath = "/resources/views/res/coinSound.wav";
-        var soundUrl = GameController.class.getResource(coinSoundPath);
-        if (stage == null || soundUrl == null) {
-            coinPlayer = null;
-        } else {
-            URI source = URI.create(soundUrl.toExternalForm());
-            boolean available = !"file".equals(source.getScheme()) || new File(source).isFile();
-            coinPlayer = available ? new MediaPlayer(new Media(source.toString())) : null;
-
-            if (coinPlayer != null) {
-                stage.setOnHidden(event -> {
-                    animation.stop();
+        coinPlayer = stage == null ? null : loadCoinPlayer();
+        if (stage != null) {
+            stage.setOnHidden(event -> {
+                animation.stop();
+                if (coinPlayer != null) {
                     coinPlayer.dispose();
-                });
-            }
+                }
+            });
+            stage.fullScreenProperty().addListener((observable, wasFullscreen, fullscreen) ->
+                    gameView.updateFullscreenLayout(fullscreen, this.obstacle, this.snake, this.coin));
         }
         animation.setCycleCount(Animation.INDEFINITE);
         animation.setRate(game.getSpeed());
+    }
+
+    private static MediaPlayer loadCoinPlayer() {
+        String coinSoundPath = "/resources/views/res/coinSound.wav";
+        var soundUrl = GameController.class.getResource(coinSoundPath);
+        if (soundUrl == null) {
+            return null;
+        }
+        try {
+            URI source = URI.create(soundUrl.toExternalForm());
+            boolean available = !"file".equals(source.getScheme()) || new File(source).isFile();
+            return available ? new MediaPlayer(new Media(source.toString())) : null;
+        } catch (MediaException exception) {
+            System.getLogger(GameController.class.getName()).log(
+                    System.Logger.Level.WARNING, "Could not load the coin sound", exception);
+            return null;
+        }
     }
 
     private final Timeline animation = new Timeline(
@@ -79,7 +92,7 @@ public class GameController {
         } else if (snake.ateCoin(coin)) {
             powerCoin();
             game.incScore();
-            if (coinPlayer != null) {
+            if (coinPlayer != null && coinPlayer.getError() == null) {
                 coinPlayer.seek(Duration.ZERO);
                 coinPlayer.play();
             }
@@ -109,7 +122,7 @@ public class GameController {
             animation.play();
         }
 
-        if (valKey(event.getCode()) && !keyPressed) {
+        if (!keyPressed && event.getCode() != key && valKey(event.getCode())) {
             KeyCode previousKey = key;
             key = event.getCode();
             keyPressed = true;
@@ -126,24 +139,13 @@ public class GameController {
         }
 
         KeyCode code = event.getCode();
-        if (code == KeyCode.EQUALS) {       //plus + is not effective
-            gameView.scaleToFullscreen(true, stage, obstacle, snake, coin);
-            gameView.gameOverLabel.setStyle("-fx-font-size: 50;");      //the snake become so big
-            gameView.gameWonLabel.setStyle("-fx-font-size: 50;");
-            gameView.scoreLabel.setStyle("-fx-font-size: 35;");
-        }
-
-        if (event.getCode().equals(KeyCode.MINUS)) {
-            gameView.scaleToFullscreen(false, stage, obstacle, snake, coin);
-            gameView.gameOverLabel.setStyle("-fx-font-size: 15;");
-            gameView.gameWonLabel.setStyle("-fx-font-size: 15;");
-            gameView.scoreLabel.setStyle("-fx-font-size: 15;");
+        if (stage != null && (code == KeyCode.EQUALS || code == KeyCode.MINUS)) {
+            stage.setFullScreen(code == KeyCode.EQUALS);
         }
 
         if (event.getCode().equals(KeyCode.ESCAPE)) {
-            MainMenuController mainMenuController = new MainMenuController();
-            mainMenuController.getViewManager().getPrimaryStage().show();
-            mainMenuController.getViewManager().getGameStage().close();
+            Main.getViewManager().getPrimaryStage().show();
+            stage.close();
         }
     }
 
@@ -165,6 +167,7 @@ public class GameController {
         animation.jumpTo(Duration.ZERO);
         animation.stop();
 
+        obstacle.reset();
         snake = new Snake(game.getWidth(), game.getHeight(), game.isNoBorder(), obstacle);
         coin = new Coin(game.getWidth(), game.getHeight(), snake, obstacle);
 
@@ -172,7 +175,6 @@ public class GameController {
         key = KeyCode.LEFT;
         keyPressed = false;
         game.resetScore();
-        obstacle.reset();
         gameView.resetTurns();
 
         gameView.gameWon();

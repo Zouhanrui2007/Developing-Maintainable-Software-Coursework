@@ -15,7 +15,7 @@ public class MainMenuController {
 
     private Scene gameScene;
 
-    private ViewManager viewManager = Main.getViewManager();
+    private final ViewManager viewManager = Main.getViewManager();
 
     public void handleStart() {
         viewManager.initGameStage();
@@ -44,20 +44,8 @@ public class MainMenuController {
         gameView.makeScene(gameScene, snake, coin);
         gamePane.getChildren().addAll(gameView.gridCanvas, gameView.gameOverLabel, gameView.gameWonLabel, gameView.scoreLabel);
         gamePane.setPadding(new Insets(20));
-        gamePane.setAlignment(gameView.gameOverLabel, Pos.TOP_CENTER);
-        gamePane.setAlignment(gameView.gameWonLabel, Pos.TOP_CENTER);
-        gamePane.setAlignment(gameView.scoreLabel, Pos.BOTTOM_CENTER);
-    }
-
-    public ViewManager getViewManager() {
-        return viewManager;
-    }
-
-    public static int getxValue() {
-        return X_VALUE;
-    }
-
-    public static int getyValue() {
-        return Y_VALUE;
+        StackPane.setAlignment(gameView.gameOverLabel, Pos.TOP_CENTER);
+        StackPane.setAlignment(gameView.gameWonLabel, Pos.TOP_CENTER);
+        StackPane.setAlignment(gameView.scoreLabel, Pos.BOTTOM_CENTER);
     }
 }

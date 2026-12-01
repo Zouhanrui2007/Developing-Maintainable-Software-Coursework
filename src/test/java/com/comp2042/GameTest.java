@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import javafx.application.Platform;
 import javafx.scene.Group;
 import javafx.scene.Scene;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -30,14 +32,14 @@ class GameTest {
     }
 
     @Test
-    void emptyBoardIsWonAfterEighteenCoins() {  //check how to win
+    void emptyBoardIsWonAfterSevenCoins() {
         Game game = new Game(3, 3, true, 'N');
 
         assertFirstWinAfter(game, 7);
     }
 
     @Test
-    void boardWithThreeObstaclesIsWonAfterFifteenCoins() {      //how to win with obstacle
+    void boardWithFourObstaclesIsWonAfterTenCoins() {
         Game game = new Game(4, 4, true, 'N');
         game.decMaxScore(4);
 
@@ -72,13 +74,15 @@ class GameTest {
         task.get(5, TimeUnit.SECONDS);
     }
 
-    @Test
-    void lastCoinShowsWinAndFinishesTheRound() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void lastCoinShowsWinAndFinishesTheRound(boolean silverCoin) throws Exception {
         onFxThread(() -> {
-            Game game = new Game(3, 1, false, 'N');
+            Game game = new Game(3, 1, silverCoin, 'N');
             Obstacle obstacles = new Obstacle(3, 1);
             Snake snake = new Snake(3, 1, false, obstacles);
-            Coin coin = new Coin(3, 1, snake, obstacles);
+            Coin coin = silverCoin ? new SilverCoin(3, 1, snake, obstacles)
+                    : new Coin(3, 1, snake, obstacles);
 
             GameView view = new GameView(game);
             view.makeScene(new Scene(new Group(), 60, 20), snake, coin);
@@ -97,6 +101,27 @@ class GameTest {
         });
     }
 
+    @Test
+    void repeatedDirectionDoesNotBlockTheNextTurn() throws Exception {
+        onFxThread(() -> {
+            Game game = new Game(5, 5, false, 'N');
+            Obstacle obstacles = new Obstacle(5, 5);
+            Snake snake = new Snake(5, 5, false, obstacles);
+            Coin coin = new Coin(5, 5, snake, obstacles);
+            GameView view = new GameView(game);
+            view.makeScene(new Scene(new Group(), 100, 100), snake, coin);
+            GameController controller =
+                    new GameController(snake, coin, game, view, obstacles, null);
+
+            controller.handle(keyPress(KeyCode.LEFT));
+            controller.handle(keyPress(KeyCode.UP));
+            controller.advanceTurn();
+            controller.handle(keyPress(KeyCode.P));
+
+            assertEquals(new Point(2, 1), snake.getHead());
+        });
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void blueCoinChecksTheLandingCell(boolean blocked) throws Exception {
@@ -107,7 +132,7 @@ class GameTest {
             Point landing = new Point(2, 0);
 
             if (blocked) {
-                obstacles.getObstacles().add(landing);
+                assertTrue(obstacles.addObstacle(landing));
             }
 
             BlueCoin blue = new BlueCoin(5, 2, snake, obstacles);
@@ -122,6 +147,10 @@ class GameTest {
                 assertEquals(landing, snake.getHead());
             }
         });
+    }
+
+    private static KeyEvent keyPress(KeyCode code) {
+        return new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, false, false, false, false);
     }
 
     private static void assertFirstWinAfter(Game game, int expectedCoins) {
