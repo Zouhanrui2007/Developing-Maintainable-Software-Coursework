@@ -12,9 +12,14 @@ public class Game {
     private int scorePoints;
     private double speed;
     private final boolean powerUp;
+    private final Level level;
     private boolean noBorder;
 
     public Game(int x, int y, boolean powerUp, char difficulty) {
+        this(x, y, powerUp, difficulty, Level.CLASSIC);
+    }
+
+    Game(int x, int y, boolean powerUp, char difficulty, Level level) {
         validateBoardDimensions(x, y);
         if (difficulty == 'E') {
             speed = 8.5;
@@ -27,6 +32,7 @@ public class Game {
             noBorder = false;
         }
         this.powerUp = powerUp;
+        this.level = level;
         width = x;
         height = y;
         maxScore = x * y - 2;
@@ -44,7 +50,15 @@ public class Game {
     }
 
     public boolean gameWon() {
-        return score == maxScore;
+        return level == Level.CLASSIC ? score == maxScore : score >= level.getCoinTarget();
+    }
+
+    Level getLevel() {
+        return level;
+    }
+
+    int getCoinsCollected() {
+        return score;
     }
 
     public void incScore() {

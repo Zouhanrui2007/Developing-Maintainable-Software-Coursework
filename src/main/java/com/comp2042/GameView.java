@@ -55,11 +55,12 @@ public class GameView {
         gameWonLabel.getStylesheets().add(css);
         gameWonLabel.setVisible(false);
 
-        scoreLabel = new Label("Score: " + game.getScorePoints());
+        scoreLabel = new Label();
         scoreLabel.setId("scoreLabel");
         scoreLabel.getStylesheets().add(css);
         scoreLabel.setFont(new Font("Arial", 20));
         scoreLabel.setVisible(true);
+        updateScoreLabel();
     }
 
     void updateFullscreenLayout(boolean fullScreen, Obstacle obstacle, Snake snake, Coin coin) {
@@ -225,7 +226,11 @@ public class GameView {
     }
 
     public void updateScoreLabel() {
-        scoreLabel.setText("Score: " + game.getScorePoints());
+        String text = "Score: " + game.getScorePoints();
+        if (game.getLevel() != Level.CLASSIC) {
+            text += "    Coins: " + game.getCoinsCollected() + "/" + game.getLevel().getCoinTarget();
+        }
+        scoreLabel.setText(text);
     }
 
 }

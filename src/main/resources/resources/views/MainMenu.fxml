@@ -29,10 +29,13 @@
             </contextMenu>
         </Button>
         <Label fx:id="difficultyValue" layoutY="242.0" text="Normal" style="-fx-font-size: 18;" AnchorPane.leftAnchor="352.5" />
-<!--        I will add the level later-->
-        <Button id="levelButton" layoutY="288.0" prefHeight="40.0" prefWidth="115.0"
-                mnemonicParsing="false" styleClass="startAndQuitBtn"
-                style="-fx-font-size: 16; -fx-padding: 6 4;" text="Level" AnchorPane.leftAnchor="217.5" />
-        <Label layoutY="296.0" text="Classic" style="-fx-font-size: 18;" AnchorPane.leftAnchor="352.5" />
+        <Button fx:id="levelButton" layoutY="288.0" prefHeight="40.0" prefWidth="115.0"
+                mnemonicParsing="false" onAction="#showLevelOptions" styleClass="startAndQuitBtn"
+                style="-fx-font-size: 16; -fx-padding: 6 4;" text="Level" AnchorPane.leftAnchor="217.5">
+            <contextMenu>
+                <ContextMenu />
+            </contextMenu>
+        </Button>
+        <Label fx:id="levelValue" layoutY="296.0" text="Classic" style="-fx-font-size: 18;" AnchorPane.leftAnchor="352.5" />
     </children>
 </AnchorPane>

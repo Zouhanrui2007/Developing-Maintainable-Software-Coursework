@@ -22,13 +22,35 @@ public class MainMenuController {
     private Button difficultyButton;
     @FXML
     private Label difficultyValue;
+    @FXML
+    private Button levelButton;
+    @FXML
+    private Label levelValue;
 
             //set normal before the player picks a difficulty
     private char selectedDifficulty = 'N';
+    private Level selectedLevel = Level.CLASSIC;
 
     private Scene gameScene;
 
     private final ViewManager viewManager = Main.getViewManager();
+
+    @FXML
+    private void initialize() {
+        for (Level level : Level.values()) {        //save player choose before stat
+            MenuItem option = new MenuItem(level.getName());
+            option.setOnAction(event -> {
+                selectedLevel = level;
+                levelValue.setText(level.getName());
+            });
+            levelButton.getContextMenu().getItems().add(option);
+        }
+    }
+
+    @FXML
+    private void showLevelOptions() {
+        levelButton.getContextMenu().show(levelButton, Side.BOTTOM, 0, 0);
+    }
 
     @FXML
     private void showDifficultyOptions() {
@@ -54,8 +76,9 @@ public class MainMenuController {
     }
 
     private void launchSnake(Stage gameStage) {
-        Game game = new Game(X_VALUE, Y_VALUE, POWER_UP, selectedDifficulty);
+        Game game = new Game(X_VALUE, Y_VALUE, POWER_UP, selectedDifficulty, selectedLevel);
         Obstacle obstacle = new Obstacle(game.getWidth(), game.getHeight());
+        game.getLevel().addObstacles(obstacle);
         Snake snake = new Snake(game.getWidth(), game.getHeight(), game.isNoBorder(), obstacle);
         Coin coin = new Coin(game.getWidth(), game.getHeight(), snake, obstacle);
 
@@ -71,6 +94,7 @@ public class MainMenuController {
         gameScene.setOnKeyPressed(controller::handle);
 
         gameView.makeScene(gameScene, snake, coin);
+        gameView.drawGrid(coin, snake, obstacle, gameView.gc);
         gamePane.getChildren().addAll(gameView.gridCanvas, gameView.gameOverLabel, gameView.gameWonLabel, gameView.scoreLabel);
         gamePane.setPadding(new Insets(20));
         StackPane.setAlignment(gameView.gameOverLabel, Pos.TOP_CENTER);
