@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<StackPane fx:id="pauseMenu" visible="false" stylesheets="@styling.css"
+           style="-fx-background-color: rgba(0, 0, 0, 0.45);"
+           xmlns="http://javafx.com/javafx/25.0.1" xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="com.comp2042.PauseMenuController">
+    <VBox alignment="CENTER" spacing="12.0" maxWidth="220.0" maxHeight="186.0" fillWidth="false"
+          style="-fx-background-color: #feffe4; -fx-border-color: #243324; -fx-border-width: 2;">
+        <Label id="title" text="Paused"/>
+        <Button fx:id="continueButton" text="Continue" onAction="#resumeGame" mnemonicParsing="false"
+                prefWidth="115.0" prefHeight="40.0" styleClass="startAndQuitBtn"
+                style="-fx-font-size: 16; -fx-padding: 6 4;"/>
+        <Button text="Main Menu" onAction="#returnToMainMenu" mnemonicParsing="false"
+                prefWidth="115.0" prefHeight="40.0" styleClass="startAndQuitBtn"
+                style="-fx-font-size: 16; -fx-padding: 6 4;"/>
+    </VBox>
+</StackPane>
