@@ -151,7 +151,6 @@ public class GameController {
 
         if (code == KeyCode.TAB) {
             reset();
-            gameView.scoreLabel.setText("Score: " + game.getScorePoints());
         }
 
         if (stage != null && (code == KeyCode.EQUALS || code == KeyCode.MINUS)) {
@@ -193,7 +192,8 @@ public class GameController {
         animation.jumpTo(Duration.ZERO);
         animation.stop();
 
-        obstacle.reset();
+        obstacle.reset();       // put the obstacle in levels back before choosing a new coin position
+        game.getLevel().addObstacles(obstacle);
         snake = new Snake(game.getWidth(), game.getHeight(), game.isNoBorder(), obstacle);
         coin = new Coin(game.getWidth(), game.getHeight(), snake, obstacle);
 
@@ -227,7 +227,8 @@ public class GameController {
                 coin = new RainbowCoin(game.getWidth(), game.getHeight(), snake, obstacle);
             } else if (ran == 3) {
                 coin = new BlueCoin(game.getWidth(), game.getHeight(), snake, obstacle);
-            } else if (ran == 4 && obstacle.getObstacles().isEmpty()) {
+            } else if (ran == 4 && game.getLevel() == Level.CLASSIC && obstacle.getObstacles().isEmpty()) {
+                //I do not want it appear in level because it may lead to the change of obstacle
                 coin = new SilverCoin(game.getWidth(), game.getHeight(), snake, obstacle);
             } else {
                 coin = new Coin(game.getWidth(), game.getHeight(), snake, obstacle);
