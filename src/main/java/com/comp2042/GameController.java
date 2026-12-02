@@ -24,6 +24,8 @@ public class GameController {
     private final MediaPlayer coinPlayer;
     private final Obstacle obstacle;
 
+    private PauseMenuController pauseMenu;
+
     private KeyCode key = KeyCode.LEFT;
     private boolean keyPressed = false;
 
@@ -70,6 +72,11 @@ public class GameController {
     private final Timeline animation = new Timeline(
             new KeyFrame(Duration.seconds(1), event -> advanceTurn()));
 
+    void setPauseMenu(PauseMenuController pauseMenu) {
+        this.pauseMenu = pauseMenu;
+        pauseMenu.setActions(this::resumeGame, this::returnToMainMenu);
+    }
+
     void advanceTurn() {
         if (snake.getDead() || game.gameWon()) {
             return;
@@ -115,38 +122,57 @@ public class GameController {
     }
 
     public void handle(KeyEvent event) {
-        if (event.getCode().isArrowKey()) {
+        KeyCode code = event.getCode();     // avoid gameplay shortcuts when pause menu is opened
+        if (pauseMenu != null && pauseMenu.isVisible() && code != KeyCode.ESCAPE) {
+            return;
+        }
+
+        if (code.isArrowKey()) {
             if (snake.getDead() || game.gameWon()) {
                 return;
             }
             animation.play();
         }
 
-        if (!keyPressed && event.getCode() != key && valKey(event.getCode())) {
+        if (!keyPressed && code != key && valKey(code)) {
             KeyCode previousKey = key;
-            key = event.getCode();
+            key = code;
             keyPressed = true;
             gameView.turnDir(snake, previousKey, key);
         }
 
-        if (event.getCode().equals(KeyCode.P)) {
-            animation.stop();
+        if (code == KeyCode.P && !snake.getDead() && !game.gameWon()) {
+            animation.pause();
+            if (pauseMenu != null) {
+                pauseMenu.show();
+            }
+            event.consume();
         }
 
-        if (event.getCode().equals(KeyCode.TAB)) {
+        if (code == KeyCode.TAB) {
             reset();
             gameView.scoreLabel.setText("Score: " + game.getScorePoints());
         }
 
-        KeyCode code = event.getCode();
         if (stage != null && (code == KeyCode.EQUALS || code == KeyCode.MINUS)) {
             stage.setFullScreen(code == KeyCode.EQUALS);
         }
 
-        if (event.getCode().equals(KeyCode.ESCAPE)) {
-            Main.getViewManager().getPrimaryStage().show();
-            stage.close();
+        if (code == KeyCode.ESCAPE && stage != null) {
+            returnToMainMenu();
+            event.consume();
         }
+    }
+
+    private void resumeGame() {     // resume only a paused timer so unstarted round stay
+        if (animation.getStatus() == Animation.Status.PAUSED) {
+            animation.play();
+        }
+    }
+
+    private void returnToMainMenu() {
+        Main.getViewManager().getPrimaryStage().show();
+        stage.close();
     }
 
     private boolean valKey(KeyCode key) {

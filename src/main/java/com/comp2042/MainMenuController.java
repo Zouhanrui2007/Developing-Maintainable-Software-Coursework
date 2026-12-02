@@ -1,8 +1,14 @@
 package com.comp2042;
 
+import javafx.event.ActionEvent;
+import javafx.fxml.FXML;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.geometry.Side;
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 
@@ -11,11 +17,31 @@ public class MainMenuController {
     private static final int X_VALUE = 20;
     private static final int Y_VALUE = 20;
     private static final boolean POWER_UP = true;
-    private static final char DIFFICULTY = 'N';
+
+    @FXML
+    private Button difficultyButton;
+    @FXML
+    private Label difficultyValue;
+
+            //set normal before the player picks a difficulty
+    private char selectedDifficulty = 'N';
 
     private Scene gameScene;
 
     private final ViewManager viewManager = Main.getViewManager();
+
+    @FXML
+    private void showDifficultyOptions() {
+        difficultyButton.getContextMenu().show(difficultyButton, Side.BOTTOM, 0, 0);
+    }
+
+    @FXML
+    private void selectDifficulty(ActionEvent event) {
+        MenuItem option = (MenuItem) event.getSource();
+        // keep the code for the game and show the name in the menu
+        selectedDifficulty = ((String) option.getUserData()).charAt(0);
+        difficultyValue.setText(option.getText());
+    }
 
     public void handleStart() {
         viewManager.initGameStage();
@@ -28,7 +54,7 @@ public class MainMenuController {
     }
 
     private void launchSnake(Stage gameStage) {
-        Game game = new Game(X_VALUE, Y_VALUE, POWER_UP, DIFFICULTY);
+        Game game = new Game(X_VALUE, Y_VALUE, POWER_UP, selectedDifficulty);
         Obstacle obstacle = new Obstacle(game.getWidth(), game.getHeight());
         Snake snake = new Snake(game.getWidth(), game.getHeight(), game.isNoBorder(), obstacle);
         Coin coin = new Coin(game.getWidth(), game.getHeight(), snake, obstacle);
@@ -36,8 +62,11 @@ public class MainMenuController {
         GameView gameView = new GameView(game);
         GameController controller = new GameController(snake, coin, game, gameView, obstacle, gameStage);
 
-        StackPane gamePane = new StackPane();
-        gameScene = new Scene(gamePane, game.getWidth() * game.getMultiplier(), game.getHeight() * game.getMultiplier());
+        PauseMenuController pauseMenu = PauseMenuController.load();
+        controller.setPauseMenu(pauseMenu);
+        StackPane gamePane = new StackPane();   // let the pause menu above the board in same scene
+        StackPane gameRoot = new StackPane(gamePane, pauseMenu.getView());
+        gameScene = new Scene(gameRoot, game.getWidth() * game.getMultiplier(), game.getHeight() * game.getMultiplier());
 
         gameScene.setOnKeyPressed(controller::handle);
 

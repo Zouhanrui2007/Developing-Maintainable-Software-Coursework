@@ -2,7 +2,9 @@
 
 <?import java.net.URL?>
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ContextMenu?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.MenuItem?>
 <?import javafx.scene.layout.AnchorPane?>
 
 <AnchorPane id="backgroundPane" maxHeight="400.0" maxWidth="550.0" minHeight="400.0" minWidth="550.0" prefHeight="400.0" prefWidth="550.0" xmlns="http://javafx.com/javafx/25.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.comp2042.MainMenuController">
@@ -12,5 +14,25 @@
     <children>
         <Label id="title" alignment="CENTER" contentDisplay="CENTER" layoutY="110.0" prefHeight="35.0" prefWidth="550.0" text="Snake Game" textAlignment="CENTER" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" />
         <Button fx:id="btn_start" layoutY="180.0" minHeight="40.0" minWidth="115.0" mnemonicParsing="false" onAction="#handleStart" prefHeight="40.0" prefWidth="115.0" styleClass="startAndQuitBtn" text="Start" textFill="WHITE" AnchorPane.leftAnchor="217.5" />
+        <Button fx:id="difficultyButton" layoutY="234.0" prefHeight="40.0" prefWidth="115.0"
+                mnemonicParsing="false" onAction="#showDifficultyOptions" styleClass="startAndQuitBtn"
+                style="-fx-font-size: 16; -fx-padding: 6 4;" text="Difficulty" AnchorPane.leftAnchor="217.5">
+            <contextMenu>
+                <ContextMenu>
+                    <items>
+<!--                        players can choose difficulty now-->
+                        <MenuItem text="Easy" userData="E" onAction="#selectDifficulty" />
+                        <MenuItem text="Normal" userData="N" onAction="#selectDifficulty" />
+                        <MenuItem text="Hard" userData="H" onAction="#selectDifficulty" />
+                    </items>
+                </ContextMenu>
+            </contextMenu>
+        </Button>
+        <Label fx:id="difficultyValue" layoutY="242.0" text="Normal" style="-fx-font-size: 18;" AnchorPane.leftAnchor="352.5" />
+<!--        I will add the level later-->
+        <Button id="levelButton" layoutY="288.0" prefHeight="40.0" prefWidth="115.0"
+                mnemonicParsing="false" styleClass="startAndQuitBtn"
+                style="-fx-font-size: 16; -fx-padding: 6 4;" text="Level" AnchorPane.leftAnchor="217.5" />
+        <Label layoutY="296.0" text="Classic" style="-fx-font-size: 18;" AnchorPane.leftAnchor="352.5" />
     </children>
 </AnchorPane>
