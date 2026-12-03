@@ -65,6 +65,12 @@ public class MainMenuController {
         difficultyValue.setText(option.getText());
     }
 
+    @FXML
+    private void showVersusMenu() {
+            // open versus menu in the main window
+        VersusMenuController.show(viewManager.getPrimaryStage());
+    }
+
     public void handleStart() {
         viewManager.initGameStage();
 
