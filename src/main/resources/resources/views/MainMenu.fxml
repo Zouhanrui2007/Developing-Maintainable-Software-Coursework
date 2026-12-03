@@ -37,5 +37,8 @@
             </contextMenu>
         </Button>
         <Label fx:id="levelValue" layoutY="296.0" text="Classic" style="-fx-font-size: 18;" AnchorPane.leftAnchor="352.5" />
+        <!-- open the settings for two players -->
+        <Button layoutY="342.0" prefHeight="40.0" prefWidth="115.0" mnemonicParsing="false"
+                onAction="#showVersusMenu" styleClass="startAndQuitBtn" text="Versus" AnchorPane.leftAnchor="217.5" />
     </children>
 </AnchorPane>

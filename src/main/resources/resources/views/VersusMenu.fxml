@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.RadioButton?>
+<?import javafx.scene.control.ToggleGroup?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox alignment="CENTER" spacing="16.0" prefWidth="550.0" prefHeight="400.0"
+      stylesheets="@styling.css" xmlns="http://javafx.com/javafx/25.0.1"
+      xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.comp2042.VersusMenuController">
+    <fx:define>
+        <!-- allow one control layout to select -->
+        <ToggleGroup fx:id="controls" />
+    </fx:define>
+    <Label id="title" text="Versus" />
+    <VBox alignment="CENTER_LEFT" spacing="10.0" maxWidth="-Infinity"
+          style="-fx-font-family: 'SF Pixelate'; -fx-font-size: 16;">
+        <RadioButton text="P1 WASD  /  P2 Arrows" selected="true" toggleGroup="$controls" />
+        <RadioButton text="P1 Arrows  /  P2 WASD" toggleGroup="$controls" />
+        <!-- I will add the part of robot player later -->
+        <RadioButton text="Robot" disable="true" toggleGroup="$controls" />
+    </VBox>
+    <HBox alignment="CENTER" spacing="16.0">
+        <!-- keep start disabled until the match is ready -->
+        <Button text="Start" disable="true" mnemonicParsing="false"
+                prefWidth="115.0" prefHeight="40.0" styleClass="startAndQuitBtn" />
+        <Button text="Back" onAction="#back" mnemonicParsing="false"
+                prefWidth="115.0" prefHeight="40.0" styleClass="startAndQuitBtn" />
+    </HBox>
+</VBox>
