@@ -4,14 +4,19 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.RadioButton;
 import javafx.stage.Stage;
 
 import java.io.IOException;
 
 public class VersusMenuController {     //I want add another game mode which allow two people play together
+    @FXML
+    private RadioButton swappedControls;
+
     private Stage mainStage;
     private Scene mainMenuScene;
 
+    // load the versus setup screen into the existing main window
     static void show(Stage mainStage) {
         FXMLLoader loader = new FXMLLoader(VersusMenuController.class.getResource("/resources/views/VersusMenu.fxml"));
         try {
@@ -25,6 +30,25 @@ public class VersusMenuController {     //I want add another game mode which all
         }
     }
 
+    // open the match window using the keyboard layout selected in the menu
+    @FXML
+    private void startMatch() {
+        ViewManager viewManager = Main.getViewManager();
+        viewManager.initGameStage();
+        Stage matchStage = viewManager.getGameStage();      // pass the selected key layout into the match
+        VersusController controller = new VersusController(swappedControls.isSelected(), matchStage::close);
+        matchStage.setScene(controller.getScene());     // stop the match and open main menu as window closes
+        matchStage.setOnHidden(event -> {
+            controller.stop();
+            back();
+            mainStage.show();
+        });
+        matchStage.show();
+        mainStage.hide();
+        matchStage.getScene().getRoot().requestFocus();
+    }
+
+    // restore the main menu so its previous selections are kept
     @FXML
     private void back() {
         mainStage.setScene(mainMenuScene);

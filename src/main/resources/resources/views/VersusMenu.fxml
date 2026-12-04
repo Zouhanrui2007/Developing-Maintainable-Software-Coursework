@@ -18,13 +18,12 @@
     <VBox alignment="CENTER_LEFT" spacing="10.0" maxWidth="-Infinity"
           style="-fx-font-family: 'SF Pixelate'; -fx-font-size: 16;">
         <RadioButton text="P1 WASD  /  P2 Arrows" selected="true" toggleGroup="$controls" />
-        <RadioButton text="P1 Arrows  /  P2 WASD" toggleGroup="$controls" />
+        <RadioButton fx:id="swappedControls" text="P1 Arrows  /  P2 WASD" toggleGroup="$controls" />
         <!-- I will add the part of robot player later -->
         <RadioButton text="Robot" disable="true" toggleGroup="$controls" />
     </VBox>
     <HBox alignment="CENTER" spacing="16.0">
-        <!-- keep start disabled until the match is ready -->
-        <Button text="Start" disable="true" mnemonicParsing="false"
+        <Button text="Start" onAction="#startMatch" mnemonicParsing="false"
                 prefWidth="115.0" prefHeight="40.0" styleClass="startAndQuitBtn" />
         <Button text="Back" onAction="#back" mnemonicParsing="false"
                 prefWidth="115.0" prefHeight="40.0" styleClass="startAndQuitBtn" />

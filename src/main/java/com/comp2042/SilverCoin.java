@@ -1,6 +1,7 @@
 package com.comp2042;
 
 import javafx.scene.image.Image;
+import java.awt.Point;
 import java.util.Random;
 
 public class SilverCoin extends Coin {
@@ -10,15 +11,21 @@ public class SilverCoin extends Coin {
         super(width, height, snake, obstacle);
     }
 
+    SilverCoin(Point position) {
+        super(position);
+    }
+
     @Override
     public void onCollected(Snake snake, Game game, Obstacle obstacle) {
-        Random random = new Random();
-        int boardArea = game.getWidth() * game.getHeight();
-        int amount = random.nextInt(Math.max(1, boardArea / 20)) + 3;
-
         int previousCount = obstacle.getObstacleCount();
-        obstacle.newObstacles(snake, this, amount);
+        obstacle.newObstacles(snake, this, randomObstacleCount(game.getWidth() * game.getHeight()));
         game.decMaxScore(obstacle.getObstacleCount() - previousCount);
+    }
+
+    // choose the obstacle count the same way in both modes
+    int randomObstacleCount(int boardArea) {
+        Random random = new Random();
+        return random.nextInt(Math.max(1, boardArea / 20)) + 3;
     }
 
     @Override
