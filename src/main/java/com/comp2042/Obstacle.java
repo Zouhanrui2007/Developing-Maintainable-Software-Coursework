@@ -5,6 +5,7 @@ import javafx.scene.paint.Color;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.Random;
+import java.util.function.Predicate;
 
 public class Obstacle {
     private final Color color = Color.BLACK;
@@ -18,6 +19,12 @@ public class Obstacle {
     }
 
     public void newObstacles(Snake snake, Coin coin, int amount) {
+        Point coinPosition = coin.getPos();
+        newObstacles(amount, position -> snake.occupies(position) || position.equals(coinPosition));
+    }
+
+    // use the same placement rule with each mode's occupied cells
+    void newObstacles(int amount, Predicate<Point> occupied) {
         if (obstacles.size() > 50) {
             return;
         }
@@ -30,13 +37,11 @@ public class Obstacle {
             }
         }
         int added = 0;
-        Point coinPosition = coin.getPos();
-
         while (added < amount && !positions.isEmpty()) {
             int index = rnd.nextInt(positions.size());
             Point p = positions.remove(index);
 
-            if (snake.occupies(p) || p.equals(coinPosition)) {
+            if (occupied.test(p)) {
                 continue;
             }
 

@@ -218,23 +218,9 @@ public class GameController {
     }
 
     private void newCoin() {
-        if (game.isPowerUp()) {
-            Random rnd = new Random();
-            int ran = rnd.nextInt(12);
-            if (ran == 1) {
-                coin = new GoldCoin(game.getWidth(), game.getHeight(), snake, obstacle);
-            } else if (ran == 2) {      //2 ran==1? the rainbow coin will not appear
-                coin = new RainbowCoin(game.getWidth(), game.getHeight(), snake, obstacle);
-            } else if (ran == 3) {
-                coin = new BlueCoin(game.getWidth(), game.getHeight(), snake, obstacle);
-            } else if (ran == 4 && game.getLevel() == Level.CLASSIC && obstacle.getObstacles().isEmpty()) {
-                //I do not want it appear in level because it may lead to the change of obstacle
-                coin = new SilverCoin(game.getWidth(), game.getHeight(), snake, obstacle);
-            } else {
-                coin = new Coin(game.getWidth(), game.getHeight(), snake, obstacle);
-            }
-        } else {
-            coin = new Coin(game.getWidth(), game.getHeight(), snake, obstacle);
-        }
+        //I do not want it appear in level because it may lead to the change of obstacle
+        boolean allowSilver = game.getLevel() == Level.CLASSIC && obstacle.getObstacleCount() == 0;
+        var position = Coin.findFreePosition(game.getWidth(), game.getHeight(), snake, obstacle);
+        coin = Coin.spawnAt(position, new Random(), game.isPowerUp(), allowSilver);
     }
 }
