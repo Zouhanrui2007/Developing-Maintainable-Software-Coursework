@@ -155,11 +155,10 @@ final class VersusMatch {
                     || obstacles.contains(position);
         });
         while (coins.size() < COIN_COUNT && !freeCells.isEmpty()) {
-            Point position = freeCells.remove(random.nextInt(freeCells.size()));
-            // start with red coins and use the classic draw for replacements
-            // allow silver only when the board has no obstacles
+            Point position = Coin.takePreferredPosition(freeCells, obstacles, random); // use the same position rule as classic
+
             Coin coin = Coin.spawnAt(position, random, powerUp, obstacles.getObstacleCount() == 0);
-            coins.put(new Cell(position.x, position.y), coin);
+            coins.put(new Cell(position.x, position.y), coin);  // allow silver only when the board has no obstacles
         }
     }
 
