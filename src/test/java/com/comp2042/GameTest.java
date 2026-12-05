@@ -102,6 +102,59 @@ class GameTest {
     }
 
     @Test
+    void silverCoinDoesNotPlaceWallsInTheMiddleOfOneRowBoard() throws Exception {
+        onFxThread(() -> {
+            Game game = new Game(5, 1, true, 'N');
+            Obstacle obstacles = new Obstacle(5, 1);
+            Snake snake = new Snake(5, 1, false, obstacles);
+            SilverCoin silver = new SilverCoin(new Point(0, 0));
+
+            // move far enough left to leave an unoccupied cell in the middle
+            snake.move('L');
+            assertFalse(snake.ateCoin(silver));
+            collectCoin(game, obstacles, snake, 'L', silver);
+
+            // blocking the middle of a one-row board would cut off the far end
+            assertFalse(obstacles.contains(new Point(3, 0)));
+            assertTrue(obstacles.getObstacles().isEmpty());
+            assertFalse(game.gameWon());
+        });
+    }
+
+    @Test
+    void silverObstaclesStillLeaveAWinningRouteOnThreeByThreeBoard() throws Exception {
+        onFxThread(() -> {
+            Game game = new Game(3, 3, true, 'N');
+            Obstacle obstacles = new Obstacle(3, 3);
+            Snake snake = new Snake(3, 3, false, obstacles);
+            collectCoin(game, obstacles, snake, 'L', new SilverCoin(new Point(0, 1)));
+
+            assertEquals(2, obstacles.getObstacleCount());
+            int openRow = obstacles.contains(new Point(0, 0)) ? 2 : 0;
+            int otherRow = 2 - openRow;
+            char towardOpenRow = openRow == 0 ? 'U' : 'D';
+            char towardOtherRow = openRow == 0 ? 'D' : 'U';
+
+            // use the same winning route reflected across the two possible layouts
+            collectCoin(game, obstacles, snake, towardOpenRow, new Coin(new Point(0, openRow)));
+            Coin across = new Coin(new Point(1, otherRow));
+            snake.move('R');
+            assertFalse(snake.ateCoin(across));
+            snake.move(towardOtherRow);
+            assertFalse(snake.ateCoin(across));
+            collectCoin(game, obstacles, snake, towardOtherRow, across);
+            collectCoin(game, obstacles, snake, 'R', new Coin(new Point(2, otherRow)));
+
+            assertFalse(game.gameWon());
+            // let the normal coin generator pick the last free cell
+            Coin lastCoin = new Coin(3, 3, snake, obstacles);
+            assertEquals(new Point(2, 1), lastCoin.getPos());
+            collectCoin(game, obstacles, snake, towardOpenRow, lastCoin);
+            assertTrue(game.gameWon());
+        });
+    }
+
+    @Test
     void repeatedDirectionDoesNotBlockTheNextTurn() throws Exception {
         onFxThread(() -> {
             Game game = new Game(5, 5, false, 'N');
@@ -151,6 +204,14 @@ class GameTest {
 
     private static KeyEvent keyPress(KeyCode code) {
         return new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, false, false, false, false);
+    }
+
+    private static void collectCoin(Game game, Obstacle obstacles, Snake snake, char direction, Coin coin) {
+        snake.move(direction);
+        assertFalse(snake.getDead());
+        assertTrue(snake.ateCoin(coin));
+        coin.onCollected(snake, game, obstacles);
+        game.incScore();
     }
 
     private static void assertFirstWinAfter(Game game, int expectedCoins) {

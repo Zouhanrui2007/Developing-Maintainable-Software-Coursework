@@ -26,7 +26,28 @@ public class Coin {
         if (freeCells.isEmpty()) {
             throw new IllegalStateException("No free cell for a coin");
         }
-        return freeCells.get(new Random().nextInt(freeCells.size()));
+        return takePreferredPosition(freeCells, obstacle, new Random());
+    }
+
+    // keep the remaining corner or end cell available when the board fills up
+    static Point takePreferredPosition(List<Point> freeCells, Obstacle obstacle, Random random) {
+        List<Point> preferred = new ArrayList<>();
+        int bestSpace = -1;
+        for (Point cell : freeCells) {
+            int space = obstacle.coinSpace(cell);
+            if (space > bestSpace) {
+                // drop earlier choices when a better position is found
+                preferred.clear();
+                bestSpace = space;
+            }
+            if (space == bestSpace) {
+                preferred.add(cell);
+            }
+        }
+        Point position = preferred.get(random.nextInt(preferred.size()));
+        // remove this position so the next coin uses a different cell
+        freeCells.remove(position);
+        return position;
     }
 
     // let each mode decide which board cells are occupied
