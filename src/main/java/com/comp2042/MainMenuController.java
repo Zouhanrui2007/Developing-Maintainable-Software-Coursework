@@ -11,6 +11,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
+import javafx.stage.WindowEvent;
 
 public class MainMenuController {
 
@@ -40,6 +41,7 @@ public class MainMenuController {
         for (Level level : Level.values()) {        //save player choose before stat
             MenuItem option = new MenuItem(level.getName());
             option.setOnAction(event -> {
+                viewManager.getAudio().playClick();
                 selectedLevel = level;
                 levelValue.setText(level.getName());
             });
@@ -59,6 +61,7 @@ public class MainMenuController {
 
     @FXML
     private void selectDifficulty(ActionEvent event) {
+        viewManager.getAudio().playClick();
         MenuItem option = (MenuItem) event.getSource();
         // keep the code for the game and show the name in the menu
         selectedDifficulty = ((String) option.getUserData()).charAt(0);
@@ -77,8 +80,16 @@ public class MainMenuController {
         Stage gameStage = viewManager.getGameStage();
         launchSnake(gameStage);
         gameStage.setScene(gameScene);
-        viewManager.getPrimaryStage().close();
+        Stage mainStage = viewManager.getPrimaryStage();
+        // bring back the menu and its music when the game window closes
+        gameStage.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> {
+            mainStage.show();
+            viewManager.getAudio().playMenu();
+        });
+        viewManager.getAudio().leaveMenu();
         gameStage.show();
+        mainStage.hide();
+        gameScene.getRoot().requestFocus();
     }
 
     private void launchSnake(Stage gameStage) {
@@ -89,9 +100,11 @@ public class MainMenuController {
         Coin coin = new Coin(game.getWidth(), game.getHeight(), snake, obstacle);
 
         GameView gameView = new GameView(game);
-        GameController controller = new GameController(snake, coin, game, gameView, obstacle, gameStage);
+        GameAudio audio = viewManager.getAudio();
+        GameController controller = new GameController(snake, coin, game, gameView, obstacle, gameStage, audio);
 
         PauseMenuController pauseMenu = PauseMenuController.load();
+        pauseMenu.setAudio(audio);
         controller.setPauseMenu(pauseMenu);
         StackPane gamePane = new StackPane();   // let the pause menu above the board in same scene
         StackPane gameRoot = new StackPane(gamePane, pauseMenu.getView());

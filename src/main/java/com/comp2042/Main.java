@@ -21,5 +21,12 @@ public class Main {
             viewManager = new ViewManager(primaryStage);
             viewManager.initializeMainMenu();
         }
+
+        @Override
+        public void stop() {
+            if (viewManager != null) {
+                viewManager.getAudio().close();
+            }
+        }
     }
 }

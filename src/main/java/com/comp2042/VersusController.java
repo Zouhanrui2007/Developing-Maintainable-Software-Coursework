@@ -12,6 +12,7 @@ final class VersusController {
     private final boolean swappedControls;
     private final boolean robotOpponent;
     private final Runnable leaveMatch;
+    private final GameAudio audio;
     private final VersusView view;
     private final Scene scene;
     private final PauseMenuController pauseMenu = PauseMenuController.load();
@@ -20,16 +21,18 @@ final class VersusController {
     private VersusMatch match;
 
 
-    VersusController(boolean swappedControls, boolean robotOpponent, Runnable leaveMatch) {
+    VersusController(boolean swappedControls, boolean robotOpponent, Runnable leaveMatch, GameAudio audio) {
         // load the versus setup screen into the existing main window
         this.swappedControls = swappedControls;
         this.robotOpponent = robotOpponent;
         this.leaveMatch = leaveMatch;
+        this.audio = audio;
         view = new VersusView(VersusMatch.BOARD_SIZE, swappedControls, robotOpponent);
         view.getRoot().getChildren().add(pauseMenu.getView());
         scene = new Scene(view.getRoot());
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::handle);
         pauseMenu.setActions(this::resume, leaveMatch);
+        pauseMenu.setAudio(audio);
         timer.setCycleCount(Animation.INDEFINITE);
         reset();
     }
@@ -38,9 +41,10 @@ final class VersusController {
         return scene;
     }
 
-        // stop future turns when the match ends or the window closes
     void stop() {
+        // stop the timer and clear the round sounds on restart or exit
         timer.stop();
+        audio.stopRound();
     }
 
 
@@ -68,15 +72,19 @@ final class VersusController {
         switch (code) {
             case TAB -> reset();
             case SPACE -> {
-                if (!match.isFinished()) {
+                if (!match.isFinished() && timer.getStatus() == Animation.Status.STOPPED) {
                     timer.play();
+                    audio.playGameplay();
                     view.setStatus("P to pause  /  Tab to restart");
                 }
             }
             case P -> {
                 if (!match.isFinished()) {
                     // pause movement and both countdowns together
-                    timer.pause();
+                    if (timer.getStatus() == Animation.Status.RUNNING) {
+                        timer.pause();
+                        audio.pauseGameplay();
+                    }
                     pauseMenu.show();
                 }
             }
@@ -101,23 +109,36 @@ final class VersusController {
     private void resume() {  // continue the timer only if a started match was paused
         if (timer.getStatus() == Animation.Status.PAUSED) {
             timer.play();
+            audio.resumeGameplay();
         }
     }
 
 
     private void advanceTurn() {
         // run one turn, redraw the board and show the result when the match ends
-        match.advanceTurn();
+        if (match.isFinished()) {
+            return;
+        }
+        boolean coinCollected = match.advanceTurn();
         view.draw(match);
         if (match.isFinished()) {   // end the match and compare the scores when time runs out
-            stop();
+            timer.stop();
             int firstScore = match.getFirst().getScore();
             int secondScore = match.getSecond().getScore();
-            String result = "Draw";
-            if (firstScore != secondScore) {
-                result = firstScore > secondScore ? "P1 wins!" : "P2 wins!";
+            String result;
+            if (firstScore == secondScore) {
+                result = "Draw";
+                audio.stopRound();
+            } else {
+                boolean firstWins = firstScore > secondScore;
+                result = firstWins ? "P1 wins!" : "P2 wins!";
+                // play the victory sound for either local winner
+                // use the human player's result against the robot
+                audio.finishRound(!robotOpponent || firstWins);
             }
             view.setStatus(result + "  /  Tab to restart");
+        } else if (coinCollected) {
+            audio.playCoin();
         }
     }
 
