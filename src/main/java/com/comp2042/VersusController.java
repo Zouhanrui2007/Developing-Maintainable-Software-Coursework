@@ -10,6 +10,7 @@ import javafx.util.Duration;
 
 final class VersusController {
     private final boolean swappedControls;
+    private final boolean robotOpponent;
     private final Runnable leaveMatch;
     private final VersusView view;
     private final Scene scene;
@@ -19,11 +20,12 @@ final class VersusController {
     private VersusMatch match;
 
 
-    VersusController(boolean swappedControls, Runnable leaveMatch) {
+    VersusController(boolean swappedControls, boolean robotOpponent, Runnable leaveMatch) {
         // load the versus setup screen into the existing main window
         this.swappedControls = swappedControls;
+        this.robotOpponent = robotOpponent;
         this.leaveMatch = leaveMatch;
-        view = new VersusView(VersusMatch.BOARD_SIZE, swappedControls);
+        view = new VersusView(VersusMatch.BOARD_SIZE, swappedControls, robotOpponent);
         view.getRoot().getChildren().add(pauseMenu.getView());
         scene = new Scene(view.getRoot());
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::handle);
@@ -44,7 +46,8 @@ final class VersusController {
 
     private void reset() { // prepare a fresh match and wait for the players to press space
         stop();
-        match = new VersusMatch();
+        // keep the selected opponent when the players restart
+        match = new VersusMatch(robotOpponent);
         view.draw(match);
         view.setStatus("Space to start");
     }
@@ -80,8 +83,11 @@ final class VersusController {
             case W, A, S, D, UP, LEFT, DOWN, RIGHT -> {
                 if (timer.getStatus() == Animation.Status.RUNNING) {
                     boolean firstPlayer = code.isArrowKey() ? swappedControls : !swappedControls;
-                    VersusMatch.Player player = firstPlayer ? match.getFirst() : match.getSecond();
-                    player.turn(directionFor(code));
+                    // only the human player's keys work in robot mode
+                    if (firstPlayer || !robotOpponent) {
+                        VersusMatch.Player player = firstPlayer ? match.getFirst() : match.getSecond();
+                        player.turn(directionFor(code));
+                    }
                 }
             }
             default -> {
