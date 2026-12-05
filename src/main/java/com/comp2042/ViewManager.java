@@ -1,6 +1,7 @@
 package com.comp2042;
 
 import javafx.fxml.FXMLLoader;
+import javafx.event.ActionEvent;
 import javafx.scene.Scene;
 import javafx.scene.image.Image;
 import javafx.scene.layout.AnchorPane;
@@ -12,6 +13,7 @@ import java.io.IOException;
 public class ViewManager {
 
     private final Stage primaryStage;
+    private final GameAudio audio = new GameAudio();
 
 
     private Stage gameStage;
@@ -35,6 +37,8 @@ public class ViewManager {
             throw new IllegalStateException("Could not load the main menu", exception);
         }
 
+        // play the button sound before a menu action can change the scene
+        root.addEventFilter(ActionEvent.ACTION, event -> audio.playClick());
         Scene mainScene = new Scene(root);
 
         primaryStage.setScene(mainScene);
@@ -42,6 +46,7 @@ public class ViewManager {
         primaryStage.getIcons().add(snakeLogo);
         primaryStage.setTitle("Snake Game");
         primaryStage.show();
+        audio.playMenu();
     }
 
     private void loadFont(String file) {
@@ -57,6 +62,10 @@ public class ViewManager {
 
     public Stage getPrimaryStage() {
         return primaryStage;
+    }
+
+    GameAudio getAudio() {
+        return audio;
     }
 
     public void initGameStage() {

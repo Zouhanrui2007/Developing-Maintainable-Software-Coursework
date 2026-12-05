@@ -1,0 +1,10 @@
+Music by Juhani Junkala (SubspaceAudio), from 5 Chiptunes (Action).
+Title Screen is included as menu.wav. Level 1 is included as gameplay.wav.
+https://opengameart.org/content/5-chiptunes-action
+
+Sound effects by FrogPog, from Chiptune SFX Pack.
+The included effects are click.wav, level_passed.wav, and game_over.wav.
+https://opengameart.org/content/chiptune-sfx-pack
+
+Both releases are available under CC0 1.0 Universal.
+https://creativecommons.org/publicdomain/zero/1.0/

@@ -66,9 +66,9 @@ final class VersusMatch {
     }
 
 
-    void advanceTurn() {    // replace coins and advance the clock
+    boolean advanceTurn() {    // replace coins and advance the clock
         if (isFinished()) {
-            return;
+            return false;
         }
         Move firstMove = first.planMove(coins);
         Move secondMove = second.planMove(coins);
@@ -89,6 +89,8 @@ final class VersusMatch {
         tryRespawn(second, first);
         fillCoins(true);
         turnsLeft--;
+        // report whether either player collected a coin this turn
+        return firstCoin != null || secondCoin != null;
     }
 
     // choose a robot direction after the normal movement timer allows a step

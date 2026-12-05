@@ -15,6 +15,7 @@ public class PauseMenuController {      //build pause menu to improve the game
 
     private Runnable onContinue;
     private Runnable onMainMenu;
+    private GameAudio audio;
 
     static PauseMenuController load() {
         FXMLLoader loader = new FXMLLoader(PauseMenuController.class.getResource("/resources/views/PauseMenu.fxml"));
@@ -35,6 +36,10 @@ public class PauseMenuController {      //build pause menu to improve the game
         this.onMainMenu = onMainMenu;
     }
 
+    void setAudio(GameAudio audio) {
+        this.audio = audio;
+    }
+
     boolean isVisible() {
         return pauseMenu.isVisible();
     }
@@ -46,6 +51,7 @@ public class PauseMenuController {      //build pause menu to improve the game
 
     @FXML
     private void resumeGame() {
+        playClick();
         pauseMenu.setVisible(false);        // return keyboard focus to the game after close the menu
         pauseMenu.getParent().requestFocus();
         onContinue.run();
@@ -53,6 +59,14 @@ public class PauseMenuController {      //build pause menu to improve the game
 
     @FXML
     private void returnToMainMenu() {
+        playClick();
         onMainMenu.run();
+    }
+
+    private void playClick() {
+        // use the same button sound as the main menu
+        if (audio != null) {
+            audio.playClick();
+        }
     }
 }
