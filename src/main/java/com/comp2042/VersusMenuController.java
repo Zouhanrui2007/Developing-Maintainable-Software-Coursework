@@ -12,6 +12,8 @@ import java.io.IOException;
 public class VersusMenuController {     //I want add another game mode which allow two people play together
     @FXML
     private RadioButton swappedControls;
+    @FXML
+    private RadioButton robotOpponent;
 
     private Stage mainStage;
     private Scene mainMenuScene;
@@ -36,7 +38,9 @@ public class VersusMenuController {     //I want add another game mode which all
         ViewManager viewManager = Main.getViewManager();
         viewManager.initGameStage();
         Stage matchStage = viewManager.getGameStage();      // pass the selected key layout into the match
-        VersusController controller = new VersusController(swappedControls.isSelected(), matchStage::close);
+        // pass the robot selection along with the keyboard layout
+        VersusController controller = new VersusController(swappedControls.isSelected(),
+                robotOpponent.isSelected(), matchStage::close);
         matchStage.setScene(controller.getScene());     // stop the match and open main menu as window closes
         matchStage.setOnHidden(event -> {
             controller.stop();

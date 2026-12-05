@@ -3,6 +3,7 @@ package com.comp2042;
 import java.awt.Point;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -24,9 +25,11 @@ final class VersusMatch {
     // store the type of coin at each occupied coin cell
     private final Map<Cell, Coin> coins = new HashMap<>();
     private final Random random = new Random();
+    private final Robot robot;
     private int turnsLeft = 60 * TURNS_PER_SECOND;
 
-    VersusMatch() { // place snakes and two coins on a fresh board
+    VersusMatch(boolean robotOpponent) { // place snakes and two coins on a fresh board
+        robot = robotOpponent ? new Robot() : null;
         first.placeAtStart();
         second.placeAtStart();
         fillCoins(false);
@@ -69,6 +72,9 @@ final class VersusMatch {
         }
         Move firstMove = first.planMove(coins);
         Move secondMove = second.planMove(coins);
+        if (robot != null && secondMove != null) {
+            secondMove = planRobotMove(firstMove);
+        }
 
         // use the same board state to check both snakes for collisions
         boolean sameCell = firstMove != null && secondMove != null && firstMove.head().equals(secondMove.head());
@@ -85,14 +91,32 @@ final class VersusMatch {
         turnsLeft--;
     }
 
+    // choose a robot direction after the normal movement timer allows a step
+    private Move planRobotMove(Move firstMove) {
+        // treat walls and both snake bodies as blocked during the route search
+        var occupied = new HashSet<>(first.body);
+        occupied.addAll(second.body);
+        for (Point wall : obstacles.getObstacles()) {
+            occupied.add(new Cell(wall.x, wall.y));
+        }
+        Direction direction = robot.chooseDirection(second.body.getLast(), second.direction, second.wrapsBorders,
+                coins.keySet(), occupied::contains,
+                candidate -> {
+                    Move move = second.moveInDirection(coins, candidate);
+                    // use the match collision rules and avoid the other snake's next cell
+                    return !crashes(move, second, first, firstMove)
+                            && (firstMove == null || !move.head().equals(firstMove.head()));
+                });
+        second.turn(direction);
+        return second.moveInDirection(coins, second.nextDirection);
+    }
 
     private boolean crashes(Move move, Player player, Player opponent, Move opponentMove) {
         if (move == null) { // check  the next head position hits anything
             return false;
         }
         Cell head = move.head();
-        return head.x() < 0 || head.x() >= BOARD_SIZE || head.y() < 0 || head.y() >= BOARD_SIZE
-                || obstacles.contains(new Point(head.x(), head.y()))
+        return !head.isOnBoard() || obstacles.contains(new Point(head.x(), head.y()))
                 || player.blocks(head, move) || opponent.blocks(head, opponentMove);
     }
 
@@ -163,6 +187,9 @@ final class VersusMatch {
     }
 
     record Cell(int x, int y) {
+        boolean isOnBoard() {
+            return x >= 0 && x < BOARD_SIZE && y >= 0 && y < BOARD_SIZE;
+        }
     }
 
     enum Direction {
@@ -175,6 +202,20 @@ final class VersusMatch {
         Direction(int dx, int dy) { // store how far the snake moves along each axis in one turn
             this.dx = dx;
             this.dy = dy;
+        }
+
+        boolean isOppositeTo(Direction direction) {
+            return dx == -direction.dx && dy == -direction.dy;
+        }
+
+        // find the next cell using the same border rule for both players
+        Cell nextCell(Cell head, boolean wrapsBorders) {
+            Cell next = new Cell(head.x() + dx, head.y() + dy);
+            if (wrapsBorders) {
+                // move the head to the opposite edge while the blue effect is active
+                return new Cell(Math.floorMod(next.x(), BOARD_SIZE), Math.floorMod(next.y(), BOARD_SIZE));
+            }
+            return next;
         }
     }
 
@@ -221,7 +262,7 @@ final class VersusMatch {
 
         void turn(Direction next) { // accept change of direction per turn
             if (cooldown == 0 && !body.isEmpty() && nextDirection == direction
-                    && (next.dx != -direction.dx || next.dy != -direction.dy)) {
+                    && !next.isOppositeTo(direction)) {
                 nextDirection = next;
             }
         }
@@ -239,12 +280,11 @@ final class VersusMatch {
             if (body.isEmpty() || !readyToMove()) {
                 return null;
             }
-            Cell head = body.getLast();
-            Cell next = new Cell(head.x() + nextDirection.dx, head.y() + nextDirection.dy);
-            if (wrapsBorders) {
-                // move the head to the opposite edge while the blue effect is active
-                next = new Cell(Math.floorMod(next.x(), BOARD_SIZE), Math.floorMod(next.y(), BOARD_SIZE));
-            }
+            return moveInDirection(coins, nextDirection);
+        }
+
+        private Move moveInDirection(Map<Cell, Coin> coins, Direction direction) {
+            Cell next = direction.nextCell(body.getLast(), wrapsBorders);
             boolean eatsCoin = coins.containsKey(next);
             return new Move(next, eatsCoin, eatsCoin || body.size() < targetLength);
             // keep the tail in place while growing into recorded length

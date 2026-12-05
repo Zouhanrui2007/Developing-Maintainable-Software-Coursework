@@ -38,10 +38,11 @@ final class VersusView {
             tint(firstSkin.corner()), tint(firstSkin.tail()));
 
 
-    VersusView(int boardSize, boolean swappedControls) {
+    VersusView(int boardSize, boolean swappedControls, boolean robotOpponent) {
         // build the board and score labels and clock
         firstControls = swappedControls ? "Arrows" : "WASD";
-        secondControls = swappedControls ? "WASD" : "Arrows";
+        // show robot instead of keyboard controls when the computer plays second
+        secondControls = robotOpponent ? "Robot" : (swappedControls ? "WASD" : "Arrows");
 
         double boardPixels = boardSize * CELL_SIZE;
         board = new Canvas(boardPixels, boardPixels);

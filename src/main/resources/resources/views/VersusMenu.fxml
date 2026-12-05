@@ -19,8 +19,8 @@
           style="-fx-font-family: 'SF Pixelate'; -fx-font-size: 16;">
         <RadioButton text="P1 WASD  /  P2 Arrows" selected="true" toggleGroup="$controls" />
         <RadioButton fx:id="swappedControls" text="P1 Arrows  /  P2 WASD" toggleGroup="$controls" />
-        <!-- I will add the part of robot player later -->
-        <RadioButton text="Robot" disable="true" toggleGroup="$controls" />
+        <!-- choose robot as the second player -->
+        <RadioButton fx:id="robotOpponent" text="P1 WASD  /  P2 Robot" toggleGroup="$controls" />
     </VBox>
     <HBox alignment="CENTER" spacing="16.0">
         <Button text="Start" onAction="#startMatch" mnemonicParsing="false"
