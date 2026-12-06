@@ -44,7 +44,7 @@ public class VersusMenuController {     //I want add another game mode which all
         Stage matchStage = viewManager.getGameStage();      // pass the selected key layout into the match
         // pass the robot selection along with the keyboard layout
         VersusController controller = new VersusController(swappedControls.isSelected(),
-                robotOpponent.isSelected(), matchStage::close, audio);
+                robotOpponent.isSelected(), matchStage, audio, viewManager.getHighestScores());
         matchStage.setScene(controller.getScene());     // stop the match and open main menu as window closes
         matchStage.setOnHidden(event -> {
             controller.stop();

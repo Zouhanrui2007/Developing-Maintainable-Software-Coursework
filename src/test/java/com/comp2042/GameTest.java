@@ -32,14 +32,14 @@ class GameTest {
     }
 
     @Test
-    void emptyBoardIsWonAfterSevenCoins() {
+    void emptyBoardWinRequiresSevenCoins() {
         Game game = new Game(3, 3, true, 'N');
 
         assertFirstWinAfter(game, 7);
     }
 
     @Test
-    void boardWithFourObstaclesIsWonAfterTenCoins() {
+    void boardWithFourObstaclesWinRequiresTenCoins() {
         Game game = new Game(4, 4, true, 'N');
         game.decMaxScore(4);
 
@@ -91,8 +91,8 @@ class GameTest {
 
             controller.advanceTurn();
 
-            assertTrue(game.gameWon());
-            assertTrue(view.gameWonLabel.isVisible());
+            assertTrue(game.gameWin());
+            assertTrue(view.gameWinLabel.isVisible());
             assertEquals("Score: 5", view.scoreLabel.getText());
 
             controller.advanceTurn();
@@ -117,7 +117,7 @@ class GameTest {
             // blocking the middle of a one-row board would cut off the far end
             assertFalse(obstacles.contains(new Point(3, 0)));
             assertTrue(obstacles.getObstacles().isEmpty());
-            assertFalse(game.gameWon());
+            assertFalse(game.gameWin());
         });
     }
 
@@ -145,12 +145,12 @@ class GameTest {
             collectCoin(game, obstacles, snake, towardOtherRow, across);
             collectCoin(game, obstacles, snake, 'R', new Coin(new Point(2, otherRow)));
 
-            assertFalse(game.gameWon());
+            assertFalse(game.gameWin());
             // let the normal coin generator pick the last free cell
             Coin lastCoin = new Coin(3, 3, snake, obstacles);
             assertEquals(new Point(2, 1), lastCoin.getPos());
             collectCoin(game, obstacles, snake, towardOpenRow, lastCoin);
-            assertTrue(game.gameWon());
+            assertTrue(game.gameWin());
         });
     }
 
@@ -216,9 +216,9 @@ class GameTest {
 
     private static void assertFirstWinAfter(Game game, int expectedCoins) {
         for (int collected = 0; collected < expectedCoins; collected++) {   //check number of coins
-            assertFalse(game.gameWon(), "end after " + collected + " coins");
+            assertFalse(game.gameWin(), "end after " + collected + " coins");
             game.incScore();
         }
-        assertTrue(game.gameWon(), "won after " + expectedCoins + " coins");
+        assertTrue(game.gameWin(), "win after " + expectedCoins + " coins");
     }
 }

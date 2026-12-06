@@ -6,13 +6,15 @@ import javafx.animation.Timeline;
 import javafx.scene.Scene;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.stage.Stage;
 import javafx.util.Duration;
 
 final class VersusController {
     private final boolean swappedControls;
     private final boolean robotOpponent;
-    private final Runnable leaveMatch;
     private final GameAudio audio;
+    private final HighestScores highestScores;
+    private final String scoreMode;
     private final VersusView view;
     private final Scene scene;
     private final PauseMenuController pauseMenu = PauseMenuController.load();
@@ -21,17 +23,19 @@ final class VersusController {
     private VersusMatch match;
 
 
-    VersusController(boolean swappedControls, boolean robotOpponent, Runnable leaveMatch, GameAudio audio) {
+    VersusController(boolean swappedControls, boolean robotOpponent, Stage stage, GameAudio audio,
+                     HighestScores highestScores) {
         // load the versus setup screen into the existing main window
         this.swappedControls = swappedControls;
         this.robotOpponent = robotOpponent;
-        this.leaveMatch = leaveMatch;
         this.audio = audio;
+        this.highestScores = highestScores;
+        scoreMode = robotOpponent ? "versus-robot" : "versus-local";
         view = new VersusView(VersusMatch.BOARD_SIZE, swappedControls, robotOpponent);
         view.getRoot().getChildren().add(pauseMenu.getView());
-        scene = new Scene(view.getRoot());
+        scene = view.createScene(stage);
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::handle);
-        pauseMenu.setActions(this::resume, leaveMatch);
+        pauseMenu.setActions(this::resume, stage::close);
         pauseMenu.setAudio(audio);
         timer.setCycleCount(Animation.INDEFINITE);
         reset();
@@ -53,18 +57,14 @@ final class VersusController {
         // keep the selected opponent when the players restart
         match = new VersusMatch(robotOpponent);
         view.draw(match);
-        view.setStatus("Space to start");
+        view.setHighestScore(highestScores.get(scoreMode));
+        view.setResult("");
     }
 
 
     private void handle(KeyEvent event) {
         // handle match shortcuts and send movement keys to the correct player
         KeyCode code = event.getCode();
-        if (code == KeyCode.ESCAPE) {
-            event.consume();
-            leaveMatch.run();
-            return;
-        }
         if (pauseMenu.isVisible()) {
             return;
         }
@@ -75,7 +75,6 @@ final class VersusController {
                 if (!match.isFinished() && timer.getStatus() == Animation.Status.STOPPED) {
                     timer.play();
                     audio.playGameplay();
-                    view.setStatus("P to pause  /  Tab to restart");
                 }
             }
             case P -> {
@@ -125,18 +124,25 @@ final class VersusController {
             timer.stop();
             int firstScore = match.getFirst().getScore();
             int secondScore = match.getSecond().getScore();
+            // save the human score in robot mode and the higher score in local versus
+            int score = robotOpponent ? firstScore : Math.max(firstScore, secondScore);
+            view.setHighestScore(highestScores.record(scoreMode, score));
             String result;
             if (firstScore == secondScore) {
-                result = "Draw";
+                result = "DRAW";
                 audio.stopRound();
             } else {
                 boolean firstWins = firstScore > secondScore;
-                result = firstWins ? "P1 wins!" : "P2 wins!";
+                if (firstWins) {
+                    result = "P1 WINS!";
+                } else {
+                    result = robotOpponent ? "ROBOT WINS!" : "P2 WINS!";
+                }
                 // play the victory sound for either local winner
                 // use the human player's result against the robot
                 audio.finishRound(!robotOpponent || firstWins);
             }
-            view.setStatus(result + "  /  Tab to restart");
+            view.setResult(result);
         } else if (coinCollected) {
             audio.playCoin();
         }

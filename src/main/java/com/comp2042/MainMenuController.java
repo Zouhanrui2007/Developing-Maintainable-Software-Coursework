@@ -2,13 +2,12 @@ package com.comp2042;
 
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import javafx.stage.WindowEvent;
@@ -101,23 +100,21 @@ public class MainMenuController {
 
         GameView gameView = new GameView(game);
         GameAudio audio = viewManager.getAudio();
-        GameController controller = new GameController(snake, coin, game, gameView, obstacle, gameStage, audio);
+        GameController controller = new GameController(snake, coin, game, gameView, obstacle, gameStage,
+                audio, viewManager.getHighestScores());
 
         PauseMenuController pauseMenu = PauseMenuController.load();
         pauseMenu.setAudio(audio);
         controller.setPauseMenu(pauseMenu);
         StackPane gamePane = new StackPane();   // let the pause menu above the board in same scene
         StackPane gameRoot = new StackPane(gamePane, pauseMenu.getView());
-        gameScene = new Scene(gameRoot, game.getWidth() * game.getMultiplier(), game.getHeight() * game.getMultiplier());
+        gameScene = new GameWindow(gameStage).createScene(gameRoot,
+                game.getWidth() * game.getMultiplier(), game.getHeight() * game.getMultiplier());
 
-        gameScene.setOnKeyPressed(controller::handle);
+        gameScene.addEventFilter(KeyEvent.KEY_PRESSED, controller::handle);
 
         gameView.makeScene(gameScene, snake, coin);
         gameView.drawGrid(coin, snake, obstacle, gameView.gc);
-        gamePane.getChildren().addAll(gameView.gridCanvas, gameView.gameOverLabel, gameView.gameWonLabel, gameView.scoreLabel);
-        gamePane.setPadding(new Insets(20));
-        StackPane.setAlignment(gameView.gameOverLabel, Pos.TOP_CENTER);
-        StackPane.setAlignment(gameView.gameWonLabel, Pos.TOP_CENTER);
-        StackPane.setAlignment(gameView.scoreLabel, Pos.BOTTOM_CENTER);
+        gamePane.getChildren().addAll(gameView.createLayout(), gameView.gameOverLabel, gameView.gameWinLabel);
     }
 }

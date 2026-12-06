@@ -5,13 +5,16 @@ import javafx.scene.paint.Color;
 import java.awt.*;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 public class Obstacle {
+    private static final int SAFE_STEPS = 6;
     private final Color color = Color.BLACK;
     private final ArrayList<Point> obstacles = new ArrayList<>();
     private final int x;
@@ -23,12 +26,35 @@ public class Obstacle {
     }
 
     public void newObstacles(Snake snake, Coin coin, int amount) {
+        newObstacles(snake, coin, amount, position -> false);
+    }
+
+    void newObstacles(Snake snake, Coin coin, int amount, Predicate<Point> reserved) {
         Point coinPosition = coin.getPos();
-        newObstacles(amount, position -> snake.occupies(position) || position.equals(coinPosition));
+        boolean checkBalance = needsBalancedCells(snake.wrapsBorders());
+        // keep the starting area and any reserved cells free for the snake and props
+        newObstacles(amount, position -> snake.occupies(position) || snake.isSpawnArea(position)
+                        || position.equals(coinPosition) || reserved.test(position),
+                () -> {
+                    // leave enough room for the snake to recover its stored length
+                    int openCells = x * y - obstacles.size();
+                    return (!checkBalance || Math.abs(openCellBalance()) <= 1)
+                            && openCells >= snake.getTargetLength()
+                            && snake.hasSafeRoute(SAFE_STEPS, openCells);
+                });
+    }
+
+    // wrapping across an odd-sized edge can join two cells of the same color
+    boolean needsBalancedCells(boolean wrapsBorders) {
+        return !wrapsBorders || (x % 2 == 0 && (y == 1 || y % 2 == 0));
     }
 
     // use the same placement rule with each mode's occupied cells
     void newObstacles(int amount, Predicate<Point> occupied) {
+        newObstacles(amount, occupied, () -> true);
+    }
+
+    private void newObstacles(int amount, Predicate<Point> occupied, BooleanSupplier layoutAllowed) {
         if (obstacles.size() > 50) {
             return;
         }
@@ -51,13 +77,22 @@ public class Obstacle {
 
             if (addObstacle(p)) {
                 // skip a wall if it splits the board or creates a new dead end
-                if (createsDeadEnd(p) || !openCellsAreConnected(p)) {
+                if (createsDeadEnd(p) || !layoutAllowed.getAsBoolean() || !openCellsAreConnected(p)) {
                     obstacles.removeLast();
                 } else {
                     added++;
                 }
             }
         }
+    }
+
+    private int openCellBalance() {
+        // a snake filling the board needs to alternate between the two checkerboard colors
+        int difference = (x * y) % 2;
+        for (Point wall : obstacles) {
+            difference += (wall.x + wall.y) % 2 == 0 ? -1 : 1;
+        }
+        return difference;
     }
 
     private boolean createsDeadEnd(Point addedWall) { // check if a nearby cell is left with one exit or none
@@ -134,6 +169,24 @@ public class Obstacle {
 
     boolean contains(Point position) {
         return obstacles.contains(position);
+    }
+
+    boolean removeObstacle(Point position, boolean keepBalanced) {
+        if (!obstacles.remove(position)) {
+            return false;
+        }
+        if (keepBalanced) {
+            int balance = openCellBalance();
+            if (Math.abs(balance) > 1) {
+                // reopen a nearby cell of the other color to keep a full board possible
+                int colorToOpen = balance > 0 ? 1 : 0;
+                obstacles.stream()
+                        .filter(wall -> (wall.x + wall.y) % 2 == colorToOpen && !openNeighbors(wall).isEmpty())
+                        .min(Comparator.comparingDouble(position::distanceSq))
+                        .ifPresent(obstacles::remove);
+            }
+        }
+        return true;
     }
 
     int getObstacleCount() {

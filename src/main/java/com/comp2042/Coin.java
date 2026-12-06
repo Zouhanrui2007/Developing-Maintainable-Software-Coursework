@@ -22,15 +22,15 @@ public class Coin {
     }
 
     static Point findFreePosition(int width, int height, Snake snake, Obstacle obstacle) {
-        List<Point> freeCells = findFreeCells(width, height, cell -> snake.occupies(cell) || obstacle.contains(cell));
-        if (freeCells.isEmpty()) {
-            throw new IllegalStateException("No free cell for a coin");
-        }
+        List<Point> freeCells = findFreeCells(width, height, snake, obstacle);
         return takePreferredPosition(freeCells, obstacle, new Random());
     }
 
     // keep the remaining corner or end cell available when the board fills up
     static Point takePreferredPosition(List<Point> freeCells, Obstacle obstacle, Random random) {
+        if (freeCells.isEmpty()) {
+            throw new IllegalStateException("No free cell for a coin");
+        }
         List<Point> preferred = new ArrayList<>();
         int bestSpace = -1;
         for (Point cell : freeCells) {
@@ -48,6 +48,11 @@ public class Coin {
         // remove this position so the next coin uses a different cell
         freeCells.remove(position);
         return position;
+    }
+
+    // use the same single player cells for coins with or without props
+    static List<Point> findFreeCells(int width, int height, Snake snake, Obstacle obstacle) {
+        return findFreeCells(width, height, cell -> snake.occupies(cell) || obstacle.contains(cell));
     }
 
     // let each mode decide which board cells are occupied
@@ -100,6 +105,10 @@ public class Coin {
     }
 
     public void onCollected(Snake snake, Game game, Obstacle obstacle) {
+    }
+
+    void onCollected(Snake snake, Game game, Obstacle obstacle, Predicate<Point> reserved) {
+        onCollected(snake, game, obstacle);
     }
 
     public Image getImage() {
