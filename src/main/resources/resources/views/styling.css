@@ -46,15 +46,35 @@
     -fx-font-size: 40;
 }
 
-#gameOverLabel {
-    -fx-font-family: "SF Pixelate";
-    -fx-font-size: 30;
-}
-#gameWonLabel {
-    -fx-font-family: "SF Pixelate";
-    -fx-font-size: 30;
-}
 #scoreLabel {
     -fx-font-family: "SF Pixelate";
     -fx-font-size: 20;
+}
+
+.game-window {
+    -fx-background-color: #f2f5ec;
+}
+
+.highest-score {
+    -fx-font-family: "SF Pixelate";
+    -fx-font-size: 15;
+    -fx-text-fill: #243324;
+}
+
+.versus-score {
+    -fx-font-size: 16;
+}
+
+.versus-clock {
+    -fx-font-size: 18;
+}
+
+.game-result {
+    -fx-font-family: "SF Pixelate Shaded";
+    -fx-font-size: 44;
+    -fx-text-fill: #feffe4;
+    -fx-background-color: rgba(26, 45, 34, 0.94);
+    -fx-border-color: #5d8c65;
+    -fx-border-width: 2;
+    -fx-padding: 12 20;
 }

@@ -7,12 +7,14 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.concurrent.TimeUnit;
 
 final class VersusMatch {
     static final int BOARD_SIZE = 20;
     static final int TURN_MILLIS = 25; // update the match clock every 25 milliseconds
 
     private static final int TURNS_PER_SECOND = 1000 / TURN_MILLIS;
+    private static final int MATCH_TURNS = 60 * TURNS_PER_SECOND;
     private static final int RESPAWN_TURNS = 3 * TURNS_PER_SECOND;
     private static final int BASE_SPEED = 8;
     private static final int FLASH_TURNS = TURNS_PER_SECOND / 4; // make each flash last a quarter of a second
@@ -26,12 +28,15 @@ final class VersusMatch {
     private final Map<Cell, Coin> coins = new HashMap<>();
     private final Random random = new Random();
     private final Robot robot;
-    private int turnsLeft = 60 * TURNS_PER_SECOND;
+    private int turnsLeft = MATCH_TURNS;
+    private final PropManager props = new PropManager(random,
+            () -> TimeUnit.MILLISECONDS.toNanos((long) (MATCH_TURNS - turnsLeft) * TURN_MILLIS));
 
     VersusMatch(boolean robotOpponent) { // place snakes and two coins on a fresh board
         robot = robotOpponent ? new Robot() : null;
         first.placeAtStart();
         second.placeAtStart();
+        props.resume();
         fillCoins(false);
     }
 
@@ -54,6 +59,10 @@ final class VersusMatch {
         return obstacles.getObstacles();
     }
 
+    PropManager getProps() {
+        return props;
+    }
+
 
     int getSecondsLeft() {
         // round up the remaining turns so the clock only shows zero when time is up
@@ -70,6 +79,8 @@ final class VersusMatch {
         if (isFinished()) {
             return false;
         }
+        // prop timers use the match clock so they pause whenever turns pause
+        turnsLeft--;
         Move firstMove = first.planMove(coins);
         Move secondMove = second.planMove(coins);
         if (robot != null && secondMove != null) {
@@ -88,18 +99,28 @@ final class VersusMatch {
         tryRespawn(first, second);
         tryRespawn(second, first);
         fillCoins(true);
-        turnsLeft--;
+        if (isFinished()) {
+            props.reset();
+            first.inventory.reset();
+            second.inventory.reset();
+        } else {
+            // roll for both pickups if the players eat coins on the same turn
+            spawnProp(firstCoin);
+            spawnProp(secondCoin);
+        }
         // report whether either player collected a coin this turn
         return firstCoin != null || secondCoin != null;
     }
 
     // choose a robot direction after the normal movement timer allows a step
     private Move planRobotMove(Move firstMove) {
-        // treat walls and both snake bodies as blocked during the route search
+        // let the robot plan through walls while its hammer is active
         var occupied = new HashSet<>(first.body);
         occupied.addAll(second.body);
-        for (Point wall : obstacles.getObstacles()) {
-            occupied.add(new Cell(wall.x, wall.y));
+        if (!second.inventory.hammer().isActive(props.gameTime())) {
+            for (Point wall : obstacles.getObstacles()) {
+                occupied.add(new Cell(wall.x, wall.y));
+            }
         }
         Direction direction = robot.chooseDirection(second.body.getLast(), second.direction, second.wrapsBorders,
                 coins.keySet(), occupied::contains,
@@ -118,16 +139,23 @@ final class VersusMatch {
             return false;
         }
         Cell head = move.head();
-        return !head.isOnBoard() || obstacles.contains(new Point(head.x(), head.y()))
+        return !head.isOnBoard() || (!player.inventory.hammer().isActive(props.gameTime())
+                && obstacles.contains(head.toPoint()))
                 || player.blocks(head, move) || opponent.blocks(head, opponentMove);
     }
 
 
     private Coin applyMove(Player player, Move move, boolean crash) {
         if (crash) {    // apply collision result or move the snake and award points for a coin
-            player.score -= DEATH_PENALTY;
+            // spend one heart to skip this death penalty
+            if (!player.inventory.extraLife().consume()) {
+                player.score = Math.max(0, player.score - DEATH_PENALTY);
+            }
             player.body.clear();
         } else if (move != null) {  // minus point and clear the body and record length
+            Point head = move.head().toPoint();
+            // remove the wall only after both players' collisions have been checked
+            player.inventory.hammer().breakObstacle(obstacles, head, props.gameTime(), false);
             player.direction = player.nextDirection;
             player.body.add(move.head());
             Coin collected = null;
@@ -143,6 +171,8 @@ final class VersusMatch {
             if (!move.keepsTail()) {
                 player.body.removeFirst();
             }
+            // give a prop to the player whose head reaches it
+            props.collectAt(head, player.inventory);
             return collected;
         }
         return null;
@@ -151,11 +181,23 @@ final class VersusMatch {
     private void addSilverObstacles(Coin coin) {
         if (coin instanceof SilverCoin silver) {
             // keep new obstacles away from both snakes, coins and spawn areas
-            obstacles.newObstacles(silver.randomObstacleCount(BOARD_SIZE * BOARD_SIZE), position -> {
-                Cell cell = new Cell(position.x, position.y);
-                return first.body.contains(cell) || second.body.contains(cell) || coins.containsKey(cell)
-                        || first.protectsStart(cell) || second.protectsStart(cell);
-            });
+            obstacles.newObstacles(silver.randomObstacleCount(),
+                    position -> reservedForMatch(position) || props.hasDropAt(position));
+        }
+    }
+
+    private boolean reservedForMatch(Point position) {
+        Cell cell = new Cell(position.x, position.y);
+        return occupiedBySnakeOrCoin(cell) || first.protectsStart(cell) || second.protectsStart(cell);
+    }
+
+    private boolean occupiedBySnakeOrCoin(Cell cell) {
+        return first.body.contains(cell) || second.body.contains(cell) || coins.containsKey(cell);
+    }
+
+    private void spawnProp(Coin coin) {
+        if (coin != null) {
+            props.spawnAfterCoin(BOARD_SIZE, BOARD_SIZE, obstacles, this::reservedForMatch);
         }
     }
 
@@ -175,13 +217,10 @@ final class VersusMatch {
         if (coins.size() == COIN_COUNT) {
             return;
         }
-        List<Point> freeCells = Coin.findFreeCells(BOARD_SIZE, BOARD_SIZE, position -> {
-            Cell cell = new Cell(position.x, position.y);
-            return first.body.contains(cell) || second.body.contains(cell) || coins.containsKey(cell)
-                    || obstacles.contains(position);
-        });
+        List<Point> freeCells = Coin.findFreeCells(BOARD_SIZE, BOARD_SIZE,
+                position -> occupiedBySnakeOrCoin(new Cell(position.x, position.y)) || obstacles.contains(position));
         while (coins.size() < COIN_COUNT && !freeCells.isEmpty()) {
-            Point position = Coin.takePreferredPosition(freeCells, obstacles, random); // use the same position rule as classic
+            Point position = props.takeCoinPosition(freeCells, obstacles);
 
             Coin coin = Coin.spawnAt(position, random, powerUp, obstacles.getObstacleCount() == 0);
             coins.put(new Cell(position.x, position.y), coin);  // allow silver only when the board has no obstacles
@@ -191,6 +230,10 @@ final class VersusMatch {
     record Cell(int x, int y) {
         boolean isOnBoard() {
             return x >= 0 && x < BOARD_SIZE && y >= 0 && y < BOARD_SIZE;
+        }
+
+        Point toPoint() {
+            return new Point(x, y);
         }
     }
 
@@ -231,6 +274,7 @@ final class VersusMatch {
         private final Cell startTail;
         private final Direction startDirection;
         private final ArrayList<Cell> body = new ArrayList<>();
+        private final PropManager.Inventory inventory = new PropManager.Inventory();
         private int targetLength = 2;
         private int score;
         private int cooldown;
@@ -255,6 +299,14 @@ final class VersusMatch {
 
         int getScore() {    // return the current score after coin rewards and collision penalties
             return score;
+        }
+
+        int getHearts() {
+            return inventory.extraLife().getLives();
+        }
+
+        long getHammerSeconds(long now) {
+            return inventory.hammer().secondsLeft(now);
         }
 
         boolean isFlashing() {
@@ -295,7 +347,8 @@ final class VersusMatch {
         private boolean readyToMove() {
             if (cooldown > 0) {
                 countDown();
-                return cooldown == 0;
+                // give the player time to turn before the first move after respawning
+                return false;
             }
             // speed up this snake without changing the match clock or its opponent
             moveProgress += BASE_SPEED + speedBonus;

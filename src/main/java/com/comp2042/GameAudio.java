@@ -55,10 +55,10 @@ final class GameAudio implements AutoCloseable {
         stop(defeat);
     }
 
-    void finishRound(boolean won) {
+    void finishRound(boolean win) {
         // stop the background music before playing the result sound
         stopRound();
-        play(won ? victory : defeat);
+        play(win ? victory : defeat);
     }
 
     void playClick() {

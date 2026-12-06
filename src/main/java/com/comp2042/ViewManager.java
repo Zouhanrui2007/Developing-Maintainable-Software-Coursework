@@ -9,11 +9,14 @@ import javafx.scene.text.Font;
 import javafx.stage.Stage;
 
 import java.io.IOException;
+import java.nio.file.Path;
 
 public class ViewManager {
 
     private final Stage primaryStage;
     private final GameAudio audio = new GameAudio();
+    private final HighestScores highestScores = new HighestScores(
+            Path.of(System.getProperty("user.home"), ".comp2042-snake", "high-scores.properties"));
 
 
     private Stage gameStage;
@@ -66,6 +69,10 @@ public class ViewManager {
 
     GameAudio getAudio() {
         return audio;
+    }
+
+    HighestScores getHighestScores() {
+        return highestScores;
     }
 
     public void initGameStage() {

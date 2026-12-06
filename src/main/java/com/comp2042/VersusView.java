@@ -1,7 +1,7 @@
 package com.comp2042;
 
-import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Scene;
 import javafx.scene.SnapshotParameters;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
@@ -13,7 +13,8 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
-import javafx.scene.text.Font;
+import javafx.scene.text.TextAlignment;
+import javafx.stage.Stage;
 
 import java.awt.Point;
 import java.util.List;
@@ -27,7 +28,8 @@ final class VersusView {
     private final Label firstScore = new Label();
     private final Label secondScore = new Label();
     private final Label clock = new Label();
-    private final Label status = new Label();
+    private final Label highestScore = new Label();
+    private final Label result = GameWindow.resultLabel("");
     private final String firstControls;
     private final String secondControls;
     private final Skin firstSkin = new Skin(loadSprite("snakehead.png"), loadSprite("snakebody.png"),
@@ -50,14 +52,11 @@ final class VersusView {
 
         firstScore.setTextFill(Color.DARKGREEN);
         secondScore.setTextFill(Color.web("#4e257c"));
-        firstScore.setFont(Font.font("SF Pixelate", 16));
-        secondScore.setFont(Font.font("SF Pixelate", 16));
-        clock.setFont(Font.font("SF Pixelate", 18));
-        status.setFont(Font.font("SF Pixelate", 14));
-        status.setWrapText(true);
-        status.setMaxWidth(boardPixels);
-        status.setMinHeight(34);
-        status.setAlignment(Pos.CENTER);
+        firstScore.getStyleClass().add("versus-score");
+        secondScore.getStyleClass().add("versus-score");
+        secondScore.setTextAlignment(TextAlignment.RIGHT);
+        clock.getStyleClass().add("versus-clock");
+        highestScore.getStyleClass().add("highest-score");
 
         BorderPane scores = new BorderPane(clock, null, secondScore, null, firstScore);
         scores.setMaxWidth(boardPixels);
@@ -65,18 +64,26 @@ final class VersusView {
         BorderPane.setAlignment(firstScore, Pos.CENTER_LEFT);
         BorderPane.setAlignment(secondScore, Pos.CENTER_RIGHT);
 
-        VBox layout = new VBox(8, scores, board, status);
-        layout.setPadding(new Insets(16, 18, 12, 18));
-        layout.setAlignment(Pos.CENTER);
-        root = new StackPane(layout);
+        VBox header = new VBox(4, scores, highestScore);
+        header.setAlignment(Pos.CENTER);
+        root = new StackPane(GameWindow.createLayout(header, board), result);
+    }
+
+    Scene createScene(Stage stage) {
+        return new GameWindow(stage).createScene(root, board.getWidth(), board.getHeight());
     }
 
     StackPane getRoot() {   // provide the container where the controller adds the pause menu
         return root;
     }
 
-    void setStatus(String text) {   // show a shortcut hint and final match result
-        status.setText(text);
+    void setHighestScore(int score) {
+        highestScore.setText("Highest Score: " + score);
+    }
+
+    void setResult(String text) {
+        result.setText(text);
+        result.setVisible(!text.isEmpty());
     }
 
     void draw(VersusMatch match) {  // draw both snakes and coins and refresh the scores and time
@@ -97,16 +104,30 @@ final class VersusView {
                     CELL_SIZE - 4, CELL_SIZE - 4);
         }
 
+        PropManager props = match.getProps();
+        GameView.drawProps(graphics, props, CELL_SIZE, 2);
         graphics.setImageSmoothing(false);
         VersusMatch.Player first = match.getFirst();
         VersusMatch.Player second = match.getSecond();
         drawSnake(graphics, first, firstSkin);
         drawSnake(graphics, second, secondSkin);
 
-        firstScore.setText("P1 " + first.getScore() + "  " + firstControls);
-        secondScore.setText("P2 " + second.getScore() + "  " + secondControls);
+        long now = props.gameTime();
+        firstScore.setText(scoreText("P1", firstControls, first, now));
+        secondScore.setText(scoreText("P2", secondControls, second, now));
         int seconds = match.getSecondsLeft();
         clock.setText("%d:%02d".formatted(seconds / 60, seconds % 60));
+    }
+
+    // show the hammer time and saved hearts under each player's score
+    private static String scoreText(String name, String controls, VersusMatch.Player player, long now) {
+        String score = name + " " + player.getScore() + "  " + controls;
+        long hammerTime = player.getHammerSeconds(now);
+        int hearts = player.getHearts();
+        String hammer = hammerTime > 0 ? "Hammer " + hammerTime + "s" : "";
+        String heartCount = hearts > 0 ? "Heart x" + hearts : "";
+        String effects = (hammer + "  " + heartCount).strip();
+        return effects.isEmpty() ? score : score + "\n" + effects;
     }
 
 

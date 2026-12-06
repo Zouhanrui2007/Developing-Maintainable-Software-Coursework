@@ -49,7 +49,7 @@ public class Game {
         }
     }
 
-    public boolean gameWon() {
+    public boolean gameWin() {
         return level == Level.CLASSIC ? score == maxScore : score >= level.getCoinTarget();
     }
 

@@ -1,0 +1,8 @@
+heart.png - Heart, Pixnote Pixels
+https://pixnote.net/pixels/heart/
+
+hammer.png - Hammer, KerteX_
+https://opengameart.org/content/hammer-0
+
+Both sprites are published under CC0 1.0 Universal.
+https://creativecommons.org/publicdomain/zero/1.0/

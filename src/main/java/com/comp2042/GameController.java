@@ -9,6 +9,7 @@ import javafx.stage.Stage;
 import javafx.stage.WindowEvent;
 import javafx.util.Duration;
 
+import java.awt.Point;
 import java.util.Random;
 
 public class GameController {
@@ -18,7 +19,11 @@ public class GameController {
     private final Game game;
     private final Stage stage;
     private final GameAudio audio;
+    private final HighestScores highestScores;
     private final Obstacle obstacle;
+    private final Random random = new Random();
+    private final PropManager props;
+    private final PropManager.Inventory inventory = new PropManager.Inventory();
 
     private PauseMenuController pauseMenu;
 
@@ -26,11 +31,11 @@ public class GameController {
     private boolean keyPressed = false;
 
     public GameController(Snake snake, Coin coin, Game game, GameView gameView, Obstacle obstacle, Stage stage) {
-        this(snake, coin, game, gameView, obstacle, stage, null);
+        this(snake, coin, game, gameView, obstacle, stage, null, null);
     }
 
     GameController(Snake snake, Coin coin, Game game, GameView gameView, Obstacle obstacle, Stage stage,
-                   GameAudio audio) {
+                   GameAudio audio, HighestScores highestScores) {
         this.snake = snake;
         this.coin = coin;
         this.gameView = gameView;
@@ -38,10 +43,14 @@ public class GameController {
         this.stage = stage;
         this.obstacle = obstacle;
         this.audio = audio;
+        this.highestScores = game.getLevel() == Level.CLASSIC ? highestScores : null;
+        if (this.highestScores != null) {
+            gameView.setBestScore(this.highestScores.get(Level.CLASSIC.name()));
+        }
+        props = game.isPowerUp() ? new PropManager(random, System::nanoTime) : null;
+        gameView.setPropManager(props, inventory);
         if (stage != null) {
             stage.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> stopRound());
-            stage.fullScreenProperty().addListener((observable, wasFullscreen, fullscreen) ->
-                    gameView.updateFullscreenLayout(fullscreen, this.obstacle, this.snake, this.coin));
         }
         animation.setCycleCount(Animation.INDEFINITE);
         animation.setRate(game.getSpeed());
@@ -56,68 +65,126 @@ public class GameController {
     }
 
     void advanceTurn() {
-        if (snake.getDead() || game.gameWon()) {
+        if (snake.getDead() || roundWin()) {
             return;
         }
 
 
         //I want change move method to wasd
         if (key.equals(KeyCode.LEFT)) {
-            snake.move('L');
+            snake.move('L', this::breakObstacle);
         } else if (key.equals(KeyCode.RIGHT)) {
-            snake.move('R');
+            snake.move('R', this::breakObstacle);
         } else if (key.equals(KeyCode.UP)) {
-            snake.move('U');
+            snake.move('U', this::breakObstacle);
         } else if (key.equals(KeyCode.DOWN)) {
-            snake.move('D');
+            snake.move('D', this::breakObstacle);
         }
 
+        if (props != null && !snake.getDead()) {
+            props.collectAt(snake.getHead(), inventory);
+        }
         if (snake.getDead()) {
-            finishRound(false);
-        } else if (snake.ateCoin(coin)) {
-            powerCoin();
-            game.incScore();
-            if (game.gameWon()) {
+            if (!reviveWithHeart()) {
+                finishRound(false);
+            }
+        } else {
+            boolean collected = snake.ateCoin(coin);
+            if (collected) {
+                powerCoin();
+                game.incScore();
+                coin = null;
+            }
+            if (roundWin()) {
                 finishRound(true);
             } else {
-                if (audio != null) {
+                if (collected && audio != null) {
                     audio.playCoin();
                 }
-                newCoin();
+                // stop spawning coins at the target while the classic snake regrows
+                if (coin == null && !game.gameWin()) {
+                    newCoin();
+                }
+                if (collected && props != null) {
+                    props.spawnAfterCoin(game, snake, coin, obstacle);
+                }
             }
         }
 
         keyPressed = false;
 
-        if (!snake.getDead() || snake.hitSelf()) {
+        if (!snake.getDead() || snake.hitSelf() || props != null) {
             gameView.drawGrid(coin, snake, obstacle, gameView.gc);
         }
 
-        gameView.gameWon();
+        gameView.gameWin(roundWin());
         gameView.gameOver(snake);
         gameView.updateScoreLabel();
     }
 
-    private void finishRound(boolean won) {
+    private boolean roundWin() {
+        // wait for the snake to fill the board if it is still regrowing after a revive
+        return !snake.getDead() && game.gameWin()
+                && (game.getLevel() != Level.CLASSIC || snake.getLength() == snake.getTargetLength());
+    }
+
+    private boolean breakObstacle(Point position) {
+        if (props == null) {
+            return false;
+        }
+        boolean classic = game.getLevel() == Level.CLASSIC;
+        int before = obstacle.getObstacleCount();
+        if (!inventory.hammer().breakObstacle(obstacle, position, props.gameTime(),
+                classic && obstacle.needsBalancedCells(game.isNoBorder()))) {
+            return false;
+        }
+        if (classic) {
+            // add the reopened cells back to the classic coin target
+            game.decMaxScore(obstacle.getObstacleCount() - before);
+        }
+        return true;
+    }
+
+    private boolean reviveWithHeart() {
+        int length = game.getLevel() == Level.CLASSIC ? snake.getTargetLength() : 2;
+        if (props == null || !inventory.extraLife().revive(snake, length)) {
+            return false;
+        }
+        // reset the controls for the revived snake and keep the current score
+        key = KeyCode.LEFT;
+        animation.setRate(game.getSpeed());
+        gameView.resetTurns();
+        if (coin != null && snake.occupies(coin.getPos())) {
+            newCoin();
+        }
+        return true;
+    }
+
+    private void finishRound(boolean win) {
         animation.stop();
+        saveHighestScore();
+        resetProps();
         if (audio != null) {
-            audio.finishRound(won);
+            audio.finishRound(win);
         }
     }
 
     public void handle(KeyEvent event) {
         KeyCode code = event.getCode();     // avoid gameplay shortcuts when pause menu is opened
-        if (pauseMenu != null && pauseMenu.isVisible() && code != KeyCode.ESCAPE) {
+        if (pauseMenu != null && pauseMenu.isVisible()) {
             return;
         }
 
         if (code.isArrowKey()) {
-            if (snake.getDead() || game.gameWon()) {
+            if (snake.getDead() || roundWin()) {
                 return;
             }
             // start the music on the first arrow press of each round
             if (audio != null && animation.getStatus() == Animation.Status.STOPPED) {
                 audio.playGameplay();
+            }
+            if (props != null) {
+                props.resume();
             }
             animation.play();
         }
@@ -129,11 +196,14 @@ public class GameController {
             gameView.turnDir(snake, previousKey, key);
         }
 
-        if (code == KeyCode.P && !snake.getDead() && !game.gameWon()) {
+        if (code == KeyCode.P && !snake.getDead() && !roundWin()) {
             if (audio != null && animation.getStatus() == Animation.Status.RUNNING) {
                 audio.pauseGameplay();
             }
             animation.pause();
+            if (props != null) {
+                props.pause();
+            }
             if (pauseMenu != null) {
                 pauseMenu.show();
             }
@@ -142,20 +212,15 @@ public class GameController {
 
         if (code == KeyCode.TAB) {
             reset();
-        }
-
-        if (stage != null && (code == KeyCode.EQUALS || code == KeyCode.MINUS)) {
-            stage.setFullScreen(code == KeyCode.EQUALS);
-        }
-
-        if (code == KeyCode.ESCAPE && stage != null) {
-            returnToMainMenu();
             event.consume();
         }
     }
 
     private void resumeGame() {     // resume only a paused timer so unstarted round stay
         if (animation.getStatus() == Animation.Status.PAUSED) {
+            if (props != null) {
+                props.resume();
+            }
             animation.play();
             if (audio != null) {
                 audio.resumeGameplay();
@@ -196,7 +261,7 @@ public class GameController {
         game.resetScore();
         gameView.resetTurns();
 
-        gameView.gameWon();
+        gameView.gameWin(roundWin());
         gameView.gameOver(snake);
         gameView.updateScoreLabel();
 
@@ -205,22 +270,39 @@ public class GameController {
 
     private void stopRound() {
         animation.stop();
+        saveHighestScore();
+        resetProps();
         if (audio != null) {
             audio.stopRound();
+        }
+    }
+
+    private void saveHighestScore() {
+        if (highestScores != null) {
+            gameView.setBestScore(highestScores.record(Level.CLASSIC.name(), game.getScorePoints()));
+        }
+    }
+
+    private void resetProps() {
+        if (props != null) {
+            // clear both the props on the board and the ones the player picked up
+            props.reset();
+            inventory.reset();
         }
     }
 
     private void powerCoin() {
         animation.setRate(game.getSpeed() + coin.getSpeedBonus());
         snake.ignoreBorders(false);
-        coin.onCollected(snake, game, obstacle);
+        coin.onCollected(snake, game, obstacle, props == null ? position -> false : props::hasDropAt);
         game.addPoints(coin.getPoints());
     }
 
     private void newCoin() {
         //I do not want it appear in level because it may lead to the change of obstacle
         boolean allowSilver = game.getLevel() == Level.CLASSIC && obstacle.getObstacleCount() == 0;
-        var position = Coin.findFreePosition(game.getWidth(), game.getHeight(), snake, obstacle);
-        coin = Coin.spawnAt(position, new Random(), game.isPowerUp(), allowSilver);
+        Point position = props == null ? Coin.findFreePosition(game.getWidth(), game.getHeight(), snake, obstacle)
+                : props.findCoinPosition(game, snake, obstacle);
+        coin = Coin.spawnAt(position, random, game.isPowerUp(), allowSilver);
     }
 }

@@ -1,5 +1,6 @@
 package com.comp2042;
 
+import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.SnapshotParameters;
 import javafx.scene.canvas.Canvas;
@@ -7,30 +8,33 @@ import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.Label;
 import javafx.scene.image.Image;
 import javafx.scene.input.KeyCode;
+import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
-import javafx.scene.text.Font;
-import javafx.stage.Screen;
+import javafx.scene.text.TextAlignment;
 
 import java.awt.*;
 import java.util.Arrays;
 import java.util.List;
 
 public class GameView {
+    private static final Image HAMMER_IMAGE = new Image("resources/props/hammer.png");
+    private static final Image HEART_IMAGE = new Image("resources/props/heart.png");
 
     public Canvas gridCanvas;
     public GraphicsContext gc;
 
     public Label gameOverLabel;
-    public Label gameWonLabel;
+    public Label gameWinLabel;
     public Label scoreLabel;
+    private Label highestScoreLabel;
     private boolean gameOverVis = false;
-    private boolean gameWonVis = false;
+    private boolean gameWinVis = false;
 
     private final Game game;
-    private double initX;
-    private double initY;
-    private double fullScale = 1;
+    private int bestScore;
     private final int[][] turnArray;
+    private PropManager props;
+    private PropManager.Inventory inventory;
 
     public GameView(Game game) {
         this.game = game;
@@ -38,69 +42,81 @@ public class GameView {
     }
 
     public void makeScene(Scene scene, Snake snake, Coin coin) {
-        gridCanvas = new Canvas(scene.getWidth(), scene.getHeight());
-        initX = scene.getWidth();
-        initY = scene.getHeight();
+        if (!scene.getStylesheets().contains(GameWindow.STYLESHEET)) {
+            scene.getStylesheets().add(GameWindow.STYLESHEET);
+        }
+        gridCanvas = new Canvas(game.getWidth() * game.getMultiplier(), game.getHeight() * game.getMultiplier());
         gc = gridCanvas.getGraphicsContext2D();
         drawGrid(coin, snake, gc);
 
-        gameOverLabel = new Label("GAME OVER");
+        gameOverLabel = GameWindow.resultLabel("GAME OVER");
         gameOverLabel.setId("gameOverLabel");
-        String css = "resources/views/styling.css";
-        gameOverLabel.getStylesheets().add(css);
-        gameOverLabel.setVisible(false);
-
-        gameWonLabel = new Label("YOU WON!");
-        gameWonLabel.setId("gameWonLabel");
-        gameWonLabel.getStylesheets().add(css);
-        gameWonLabel.setVisible(false);
+        gameWinLabel = GameWindow.resultLabel("YOU WIN!");
+        gameWinLabel.setId("gameWinLabel");
 
         scoreLabel = new Label();
         scoreLabel.setId("scoreLabel");
-        scoreLabel.getStylesheets().add(css);
-        scoreLabel.setFont(new Font("Arial", 20));
-        scoreLabel.setVisible(true);
+        scoreLabel.setTextAlignment(TextAlignment.CENTER);
+        if (game.getLevel() == Level.CLASSIC) {
+            highestScoreLabel = new Label();
+            highestScoreLabel.getStyleClass().add("highest-score");
+        }
         updateScoreLabel();
     }
 
-    void updateFullscreenLayout(boolean fullScreen, Obstacle obstacle, Snake snake, Coin coin) {
-        fullScale = 1;
-        if (fullScreen) {
-            var bounds = Screen.getPrimary().getVisualBounds();
-            fullScale = Math.min(bounds.getWidth() / initX, bounds.getHeight() / initY);
+    VBox createLayout() {
+        VBox header = new VBox(4, scoreLabel);
+        if (highestScoreLabel != null) {
+            header.getChildren().add(highestScoreLabel);
         }
-
-        gridCanvas.setWidth(initX * fullScale);
-        gridCanvas.setHeight(initY * fullScale);
-        String messageFontSize = fullScreen ? "-fx-font-size: 50;" : "-fx-font-size: 15;";
-        gameOverLabel.setStyle(messageFontSize);
-        gameWonLabel.setStyle(messageFontSize);
-        scoreLabel.setStyle(fullScreen ? "-fx-font-size: 35;" : "-fx-font-size: 15;");
-        drawGrid(coin, snake, obstacle, gc);
+        header.setAlignment(Pos.CENTER);
+        return GameWindow.createLayout(header, gridCanvas);
     }
 
     public void drawGrid(Coin coin, Snake snake, Obstacle obstacle, GraphicsContext gc) {
         drawGrid(coin, snake, gc);
 
+        double cellSize = game.getMultiplier();
         gc.setFill(obstacle.getColor());
         for (Point point : obstacle.getObstacles()) {
-            gc.fillRect(point.x * game.getMultiplier() * fullScale,
-                    point.y * game.getMultiplier() * fullScale,
-                    game.getMultiplier() * fullScale,
-                    game.getMultiplier() * fullScale);
+            gc.fillRect(point.x * cellSize, point.y * cellSize, cellSize, cellSize);
         }
+        drawProps(gc, props, cellSize, 2);
+    }
+
+    void setPropManager(PropManager props, PropManager.Inventory inventory) {
+        this.props = props;
+        this.inventory = inventory;
+    }
+
+    // share the prop sprites and flashing effect between both boards
+    static void drawProps(GraphicsContext gc, PropManager props, double cellSize, double inset) {
+        if (props == null) {
+            return;
+        }
+        double imageSize = cellSize - 2 * inset;
+        long now = props.gameTime();
+        gc.save();
+        gc.setImageSmoothing(false);
+        for (PropManager.Drop drop : props.getActiveDrops(now)) {
+            Image image = drop.type() == PropManager.Type.HAMMER ? HAMMER_IMAGE : HEART_IMAGE;
+            gc.setGlobalAlpha(drop.opacity(now));
+            gc.drawImage(image, drop.x() * cellSize + inset, drop.y() * cellSize + inset,
+                    imageSize, imageSize);
+        }
+        gc.restore();
     }
 
     private void drawGrid(Coin coin, Snake snake, GraphicsContext gc) {
         gc.setFill(game.getColor());
         gc.fillRect(0, 0, gridCanvas.getWidth(), gridCanvas.getHeight());
 
-        Point coinPosition = coin.getPos();
-        gc.drawImage(coin.getImage(),
-                (coinPosition.x * game.getMultiplier()) * fullScale,
-                (coinPosition.y * game.getMultiplier()) * fullScale,
-                game.getMultiplier() * fullScale - 3 * fullScale,
-                game.getMultiplier() * fullScale - 3 * fullScale);
+        if (coin != null) {
+            Point coinPosition = coin.getPos();
+            double cellSize = game.getMultiplier();
+            gc.drawImage(coin.getImage(), coinPosition.x * cellSize, coinPosition.y * cellSize,
+                    cellSize - 3, cellSize - 3);
+        }
 
         List<Point> body = snake.getBody();
         if (!body.isEmpty()) {
@@ -121,11 +137,8 @@ public class GameView {
         params.setFill(Color.TRANSPARENT);
         Image rotatedImage = snake.getImageViewHead().snapshot(params, null);
         Point head = snake.getHead();
-        gc.drawImage(rotatedImage,
-                (head.x * game.getMultiplier()) * fullScale,
-                (head.y * game.getMultiplier()) * fullScale,
-                game.getMultiplier() * fullScale,       //why two full scale?
-                game.getMultiplier() * fullScale );
+        double cellSize = game.getMultiplier();
+        gc.drawImage(rotatedImage, head.x * cellSize, head.y * cellSize, cellSize, cellSize);
     }
 
     private void drawBody(Snake snake, List<Point> body, int index) {
@@ -154,11 +167,8 @@ public class GameView {
             rotatedImage = snake.getImageViewBody().snapshot(params, null);
         }
 
-        gc.drawImage(rotatedImage,
-                (point.x * game.getMultiplier()) * fullScale,
-                (point.y * game.getMultiplier()) * fullScale,
-                game.getMultiplier() * fullScale,
-                game.getMultiplier() * fullScale);      //delete 1 full scale
+        double cellSize = game.getMultiplier();
+        gc.drawImage(rotatedImage, point.x * cellSize, point.y * cellSize, cellSize, cellSize);
     }
 
     private int getRotateTail(Point tail, Point next) {
@@ -215,14 +225,18 @@ public class GameView {
         }
     }
 
-    public void gameWon() {
-        if (game.gameWon() && !gameWonVis) {
-            gameWonVis = true;
-            gameWonLabel.setVisible(true);
-        } else if (!game.gameWon() && gameWonVis) {
-            gameWonVis = false;
-            gameWonLabel.setVisible(false);
+    public void gameWin(boolean win) {
+        if (win && !gameWinVis) {
+            gameWinVis = true;
+            gameWinLabel.setVisible(true);
+        } else if (!win && gameWinVis) {
+            gameWinVis = false;
+            gameWinLabel.setVisible(false);
         }
+    }
+
+    void setBestScore(int bestScore) {
+        this.bestScore = bestScore;
     }
 
     public void updateScoreLabel() {
@@ -230,7 +244,19 @@ public class GameView {
         if (game.getLevel() != Level.CLASSIC) {
             text += "    Coins: " + game.getCoinsCollected() + "/" + game.getLevel().getCoinTarget();
         }
+        if (props != null) {
+            long hammerTime = inventory.hammer().secondsLeft(props.gameTime());
+            int lives = inventory.extraLife().getLives();
+            String hammerStatus = hammerTime > 0 ? "Hammer: " + hammerTime + "s" : "";
+            String lifeStatus = lives > 0 ? "Extra lives: " + lives : "";
+            if (!hammerStatus.isEmpty() || !lifeStatus.isEmpty()) {
+                text += "\n" + (hammerStatus + "    " + lifeStatus).strip();
+            }
+        }
         scoreLabel.setText(text);
+        if (highestScoreLabel != null) {
+            highestScoreLabel.setText("Highest Score: " + Math.max(bestScore, game.getScorePoints()));
+        }
     }
 
 }
