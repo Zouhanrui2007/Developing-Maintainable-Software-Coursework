@@ -12,6 +12,9 @@ import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import javafx.stage.WindowEvent;
 
+/**
+ * Controller for the main menu: difficulty, level and versus selection.
+ */
 public class MainMenuController {
 
     private static final int X_VALUE = 20;
@@ -35,11 +38,14 @@ public class MainMenuController {
 
     private final ViewManager viewManager = Main.getViewManager();
 
+    /**
+     * Populates the level menu.
+     */
     @FXML
     private void initialize() {
         for (Level level : Level.values()) {        //save player choose before stat
             MenuItem option = new MenuItem(level.getName());
-            option.setOnAction(event -> {
+            option.setOnAction(_ -> {
                 viewManager.getAudio().playClick();
                 selectedLevel = level;
                 levelValue.setText(level.getName());
@@ -48,16 +54,27 @@ public class MainMenuController {
         }
     }
 
+    /**
+     * Shows the level options.
+     */
     @FXML
     private void showLevelOptions() {
         levelButton.getContextMenu().show(levelButton, Side.BOTTOM, 0, 0);
     }
 
+    /**
+     * Shows the difficulty options.
+     */
     @FXML
     private void showDifficultyOptions() {
         difficultyButton.getContextMenu().show(difficultyButton, Side.BOTTOM, 0, 0);
     }
 
+    /**
+     * Records the chosen difficulty.
+     *
+     * @param event the menu action
+     */
     @FXML
     private void selectDifficulty(ActionEvent event) {
         viewManager.getAudio().playClick();
@@ -67,12 +84,18 @@ public class MainMenuController {
         difficultyValue.setText(option.getText());
     }
 
+    /**
+     * Opens the versus setup menu.
+     */
     @FXML
     private void showVersusMenu() {
             // open versus menu in the main window
         VersusMenuController.show(viewManager.getPrimaryStage());
     }
 
+    /**
+     * Starts a single-player game in a new window.
+     */
     public void handleStart() {
         viewManager.initGameStage();
 
@@ -81,7 +104,7 @@ public class MainMenuController {
         gameStage.setScene(gameScene);
         Stage mainStage = viewManager.getPrimaryStage();
         // bring back the menu and its music when the game window closes
-        gameStage.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> {
+        gameStage.addEventHandler(WindowEvent.WINDOW_HIDDEN, _ -> {
             mainStage.show();
             viewManager.getAudio().playMenu();
         });
@@ -91,6 +114,11 @@ public class MainMenuController {
         gameScene.getRoot().requestFocus();
     }
 
+    /**
+     * Builds the single-player game on the given stage.
+     *
+     * @param gameStage the game window
+     */
     private void launchSnake(Stage gameStage) {
         Game game = new Game(X_VALUE, Y_VALUE, POWER_UP, selectedDifficulty, selectedLevel);
         Obstacle obstacle = new Obstacle(game.getWidth(), game.getHeight());

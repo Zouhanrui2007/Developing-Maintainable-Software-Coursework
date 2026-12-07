@@ -2,23 +2,26 @@ package com.comp2042;
 
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
-import javafx.scene.SnapshotParameters;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.Label;
 import javafx.scene.image.Image;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.VBox;
-import javafx.scene.paint.Color;
 import javafx.scene.text.TextAlignment;
 
 import java.awt.*;
 import java.util.Arrays;
 import java.util.List;
 
+/**
+ * Renders the single-player board: background, coins, snake, obstacles, props
+ * and the score labels.
+ */
 public class GameView {
     private static final Image HAMMER_IMAGE = new Image("resources/props/hammer.png");
     private static final Image HEART_IMAGE = new Image("resources/props/heart.png");
+    private static final double PROP_INSET = 2;
 
     public Canvas gridCanvas;
     public GraphicsContext gc;
@@ -36,11 +39,23 @@ public class GameView {
     private PropManager props;
     private PropManager.Inventory inventory;
 
+    /**
+     * Creates the view for the given game.
+     *
+     * @param game the game state
+     */
     public GameView(Game game) {
         this.game = game;
         turnArray = new int[game.getWidth()][game.getHeight()];
     }
 
+    /**
+     * Builds the canvas and labels on the given scene.
+     *
+     * @param scene the scene to populate
+     * @param snake the snake to draw
+     * @param coin  the current coin
+     */
     public void makeScene(Scene scene, Snake snake, Coin coin) {
         if (!scene.getStylesheets().contains(GameWindow.STYLESHEET)) {
             scene.getStylesheets().add(GameWindow.STYLESHEET);
@@ -64,6 +79,11 @@ public class GameView {
         updateScoreLabel();
     }
 
+    /**
+     * Returns the layout containing the header and the board.
+     *
+     * @return the game layout
+     */
     VBox createLayout() {
         VBox header = new VBox(4, scoreLabel);
         if (highestScoreLabel != null) {
@@ -73,6 +93,14 @@ public class GameView {
         return GameWindow.createLayout(header, gridCanvas);
     }
 
+    /**
+     * Draws the board, obstacles and props.
+     *
+     * @param coin     the current coin
+     * @param snake    the snake
+     * @param obstacle the board obstacles
+     * @param gc       the graphics context
+     */
     public void drawGrid(Coin coin, Snake snake, Obstacle obstacle, GraphicsContext gc) {
         drawGrid(coin, snake, gc);
 
@@ -81,32 +109,52 @@ public class GameView {
         for (Point point : obstacle.getObstacles()) {
             gc.fillRect(point.x * cellSize, point.y * cellSize, cellSize, cellSize);
         }
-        drawProps(gc, props, cellSize, 2);
+        drawProps(gc, props, cellSize);
     }
 
+    /**
+     * Sets the prop manager and inventory used for drawing and the score label.
+     *
+     * @param props     the prop manager, may be null
+     * @param inventory the player's inventory
+     */
     void setPropManager(PropManager props, PropManager.Inventory inventory) {
         this.props = props;
         this.inventory = inventory;
     }
 
     // share the prop sprites and flashing effect between both boards
-    static void drawProps(GraphicsContext gc, PropManager props, double cellSize, double inset) {
+    /**
+     * Draws the active props on the given graphics context.
+     *
+     * @param gc       the graphics context
+     * @param props    the prop manager, may be null
+     * @param cellSize the pixel size of one cell
+     */
+    static void drawProps(GraphicsContext gc, PropManager props, double cellSize) {
         if (props == null) {
             return;
         }
-        double imageSize = cellSize - 2 * inset;
+        double imageSize = cellSize - 2 * PROP_INSET;
         long now = props.gameTime();
         gc.save();
         gc.setImageSmoothing(false);
         for (PropManager.Drop drop : props.getActiveDrops(now)) {
             Image image = drop.type() == PropManager.Type.HAMMER ? HAMMER_IMAGE : HEART_IMAGE;
             gc.setGlobalAlpha(drop.opacity(now));
-            gc.drawImage(image, drop.x() * cellSize + inset, drop.y() * cellSize + inset,
+            gc.drawImage(image, drop.x() * cellSize + PROP_INSET, drop.y() * cellSize + PROP_INSET,
                     imageSize, imageSize);
         }
         gc.restore();
     }
 
+    /**
+     * Draws the background, coin and snake.
+     *
+     * @param coin  the current coin
+     * @param snake the snake
+     * @param gc    the graphics context
+     */
     private void drawGrid(Coin coin, Snake snake, GraphicsContext gc) {
         gc.setFill(game.getColor());
         gc.fillRect(0, 0, gridCanvas.getWidth(), gridCanvas.getHeight());
@@ -131,46 +179,60 @@ public class GameView {
         drawHead(snake);
     }
 
+    /**
+     * Draws the rotated head sprite.
+     *
+     * @param snake the snake
+     */
     private void drawHead(Snake snake) {
-        snake.getImageViewHead().setRotate(snake.getSnakeDir());
-        SnapshotParameters params = new SnapshotParameters();
-        params.setFill(Color.TRANSPARENT);
-        Image rotatedImage = snake.getImageViewHead().snapshot(params, null);
-        Point head = snake.getHead();
-        double cellSize = game.getMultiplier();
-        gc.drawImage(rotatedImage, head.x * cellSize, head.y * cellSize, cellSize, cellSize);
+        drawSprite(snake.getImageViewHead().getImage(), snake.getHead(), snake.getSnakeDir());
     }
 
+    /**
+     * Draws one body segment.
+     *
+     * @param snake the snake
+     * @param body  the body cells
+     * @param index the segment index
+     */
     private void drawBody(Snake snake, List<Point> body, int index) {
         Point point = body.get(index);
-        Image rotatedImage;
         if (body.size() == 1) {
-            snake.getImageViewTail().setRotate(snake.getSnakeDir());
-            SnapshotParameters params = new SnapshotParameters();
-            params.setFill(Color.TRANSPARENT);
-            rotatedImage = snake.getImageViewTail().snapshot(params, null);
+            drawSprite(snake.getImageViewTail().getImage(), point, snake.getSnakeDir());
         } else if (index == 0) {
-            int rotateTail = getRotateTail(point, body.get(1));
-            snake.getImageViewTail().setRotate(rotateTail);
-            SnapshotParameters params = new SnapshotParameters();
-            params.setFill(Color.TRANSPARENT);
-            rotatedImage = snake.getImageViewTail().snapshot(params, null);
+            drawSprite(snake.getImageViewTail().getImage(), point, getRotateTail(point, body.get(1)));
         } else if (turnArray[point.x][point.y] != 0) {
-            snake.getImageViewTurn().setRotate(90 * turnArray[point.x][point.y]);
-            SnapshotParameters params = new SnapshotParameters();
-            params.setFill(Color.TRANSPARENT);
-            rotatedImage = snake.getImageViewTurn().snapshot(params, null);
+            drawSprite(snake.getImageViewTurn().getImage(), point, 90 * turnArray[point.x][point.y]);
         } else {
-            snake.getImageViewBody().setRotate(snake.getBodyDir(index));
-            SnapshotParameters params = new SnapshotParameters();
-            params.setFill(Color.TRANSPARENT);
-            rotatedImage = snake.getImageViewBody().snapshot(params, null);
+            drawSprite(snake.getImageViewBody().getImage(), point, snake.getBodyDir(index));
         }
-
-        double cellSize = game.getMultiplier();
-        gc.drawImage(rotatedImage, point.x * cellSize, point.y * cellSize, cellSize, cellSize);
     }
 
+    /**
+     * Draws a rotated snake sprite centred on its cell.
+     *
+     * @param image the sprite image
+     * @param point the board cell
+     * @param angle the rotation in degrees
+     */
+    private void drawSprite(Image image, Point point, int angle) {
+        // rotate the canvas so each segment can reuse the original sprite
+        double cellSize = game.getMultiplier();
+        double halfCell = cellSize / 2;
+        gc.save();
+        gc.translate(point.x * cellSize + halfCell, point.y * cellSize + halfCell);
+        gc.rotate(angle);
+        gc.drawImage(image, -halfCell, -halfCell, cellSize, cellSize);
+        gc.restore();
+    }
+
+    /**
+     * Returns the rotation for the tail segment.
+     *
+     * @param tail the tail cell
+     * @param next the cell after the tail
+     * @return the rotation in degrees
+     */
     private int getRotateTail(Point tail, Point next) {
         int dx = next.x - tail.x;
         int dy = next.y - tail.y;
@@ -189,12 +251,22 @@ public class GameView {
         return 90;
     }
 
+    /**
+     * Clears all recorded turns.
+     */
     void resetTurns() {
         for (int[] column : turnArray) {
             Arrays.fill(column, 0);
         }
     }
 
+    /**
+     * Records a turn at the snake's head for later corner rendering.
+     *
+     * @param snake      the snake
+     * @param previousKey the previous direction key
+     * @param currentKey the new direction key
+     */
     public void turnDir(Snake snake, KeyCode previousKey, KeyCode currentKey) {
         Point head = snake.getHead();
 
@@ -215,6 +287,11 @@ public class GameView {
         }
     }
 
+    /**
+     * Shows or hides the game-over label.
+     *
+     * @param snake the snake
+     */
     public void gameOver(Snake snake) {
         if (snake.getDead() && !gameOverVis) {
             gameOverVis = true;
@@ -225,6 +302,11 @@ public class GameView {
         }
     }
 
+    /**
+     * Shows or hides the win label.
+     *
+     * @param win whether the round is won
+     */
     public void gameWin(boolean win) {
         if (win && !gameWinVis) {
             gameWinVis = true;
@@ -235,10 +317,18 @@ public class GameView {
         }
     }
 
+    /**
+     * Sets the best score shown in the header.
+     *
+     * @param bestScore the best score
+     */
     void setBestScore(int bestScore) {
         this.bestScore = bestScore;
     }
 
+    /**
+     * Refreshes the score, coin and prop labels.
+     */
     public void updateScoreLabel() {
         String text = "Score: " + game.getScorePoints();
         if (game.getLevel() != Level.CLASSIC) {

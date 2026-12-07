@@ -13,6 +13,9 @@ import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
+/**
+ * Manages the board obstacles: placement, removal, connectivity and balance checks.
+ */
 public class Obstacle {
     private static final int SAFE_STEPS = 6;
     private final Color color = Color.BLACK;
@@ -20,15 +23,25 @@ public class Obstacle {
     private final int x;
     private final int y;
 
+    /**
+     * Creates an empty obstacle board.
+     *
+     * @param x the number of board columns
+     * @param y the number of board rows
+     */
     public Obstacle(int x, int y) {
        this.x = x;
        this.y = y;
     }
 
-    public void newObstacles(Snake snake, Coin coin, int amount) {
-        newObstacles(snake, coin, amount, position -> false);
-    }
-
+    /**
+     * Adds obstacles while keeping the snake, the coin and reserved cells clear.
+     *
+     * @param snake    the snake to keep clear
+     * @param coin     the coin to keep clear
+     * @param amount   the number of obstacles to add
+     * @param reserved additional cells to keep clear
+     */
     void newObstacles(Snake snake, Coin coin, int amount, Predicate<Point> reserved) {
         Point coinPosition = coin.getPos();
         boolean checkBalance = needsBalancedCells(snake.wrapsBorders());
@@ -45,15 +58,34 @@ public class Obstacle {
     }
 
     // wrapping across an odd-sized edge can join two cells of the same color
+    /**
+     * Returns whether the board cells must stay balanced for a fill win.
+     *
+     * @param wrapsBorders whether border wrapping is active
+     * @return true when balance is required
+     */
     boolean needsBalancedCells(boolean wrapsBorders) {
         return !wrapsBorders || (x % 2 == 0 && (y == 1 || y % 2 == 0));
     }
 
     // use the same placement rule with each mode's occupied cells
+    /**
+     * Adds obstacles while keeping the occupied cells clear.
+     *
+     * @param amount   the number of obstacles to add
+     * @param occupied the cells that must stay clear
+     */
     void newObstacles(int amount, Predicate<Point> occupied) {
         newObstacles(amount, occupied, () -> true);
     }
 
+    /**
+     * Adds obstacles, rejecting any layout that is invalid or not allowed.
+     *
+     * @param amount        the number of obstacles to add
+     * @param occupied      the cells that must stay clear
+     * @param layoutAllowed whether a candidate layout is acceptable
+     */
     private void newObstacles(int amount, Predicate<Point> occupied, BooleanSupplier layoutAllowed) {
         if (obstacles.size() > 50) {
             return;
@@ -86,6 +118,11 @@ public class Obstacle {
         }
     }
 
+    /**
+     * Returns the imbalance between the two checkerboard colours.
+     *
+     * @return the balance difference
+     */
     private int openCellBalance() {
         // a snake filling the board needs to alternate between the two checkerboard colors
         int difference = (x * y) % 2;
@@ -95,6 +132,12 @@ public class Obstacle {
         return difference;
     }
 
+    /**
+     * Returns whether the added wall leaves a neighbouring cell with one exit or none.
+     *
+     * @param addedWall the wall that was just added
+     * @return true when a dead end is created
+     */
     private boolean createsDeadEnd(Point addedWall) { // check if a nearby cell is left with one exit or none
         for (Point neighbor : openNeighbors(addedWall)) {
             // this cell lost one route when the wall was added
@@ -106,6 +149,12 @@ public class Obstacle {
     }
 
     // check that all open cells can still be reached from one starting cell
+    /**
+     * Returns whether all open cells remain reachable after adding a wall.
+     *
+     * @param addedWall the wall that was just added
+     * @return true when the open cells stay connected
+     */
     private boolean openCellsAreConnected(Point addedWall) {
         List<Point> neighbors = openNeighbors(addedWall);
         if (neighbors.isEmpty()) {
@@ -129,6 +178,12 @@ public class Obstacle {
     }
 
     // prefer open areas and straight passages over corners and dead ends
+    /**
+     * Scores how much space a cell offers for a coin.
+     *
+     * @param position the cell to score
+     * @return a higher score for more open cells
+     */
     int coinSpace(Point position) {
         List<Point> neighbors = openNeighbors(position);
         if (neighbors.size() != 2) {
@@ -140,6 +195,12 @@ public class Obstacle {
         return first.x == second.x || first.y == second.y ? 3 : 2;
     }
 
+    /**
+     * Returns the neighbouring cells that are on the board and not blocked.
+     *
+     * @param position the cell whose neighbours are returned
+     * @return the open neighbours
+     */
     private List<Point> openNeighbors(Point position) {
         List<Point> neighbors = new ArrayList<>(4);
         for (Point neighbor : List.of(new Point(position.x - 1, position.y), new Point(position.x + 1, position.y),
@@ -151,10 +212,21 @@ public class Obstacle {
         return neighbors;
     }
 
+    /**
+     * Returns the colour used to draw obstacles.
+     *
+     * @return the obstacle colour
+     */
     public Color getColor() {
         return color;
     }
 
+    /**
+     * Adds a single obstacle at the given cell.
+     *
+     * @param position the cell to block
+     * @return true when the obstacle was added
+     */
     boolean addObstacle(Point position) {
         if (!isOnBoard(position) || contains(position)) {
             return false;
@@ -163,14 +235,33 @@ public class Obstacle {
         return true;
     }
 
+    /**
+     * Returns whether the given cell is inside the board.
+     *
+     * @param position the cell to check
+     * @return true when the cell is on the board
+     */
     private boolean isOnBoard(Point position) {
         return position.x >= 0 && position.x < x && position.y >= 0 && position.y < y;
     }
 
+    /**
+     * Returns whether an obstacle occupies the given cell.
+     *
+     * @param position the cell to check
+     * @return true when an obstacle is present
+     */
     boolean contains(Point position) {
         return obstacles.contains(position);
     }
 
+    /**
+     * Removes the obstacle at the given cell.
+     *
+     * @param position     the cell to clear
+     * @param keepBalanced whether to reopen a matching cell to keep balance
+     * @return true when an obstacle was removed
+     */
     boolean removeObstacle(Point position, boolean keepBalanced) {
         if (!obstacles.remove(position)) {
             return false;
@@ -189,10 +280,20 @@ public class Obstacle {
         return true;
     }
 
+    /**
+     * Returns the number of obstacles on the board.
+     *
+     * @return the obstacle count
+     */
     int getObstacleCount() {
         return obstacles.size();
     }
 
+    /**
+     * Returns a defensive copy of the obstacle cells.
+     *
+     * @return the obstacle cells
+     */
     public ArrayList<Point> getObstacles() {
         ArrayList<Point> snapshot = new ArrayList<>(obstacles.size());
         for (Point position : obstacles) {
@@ -201,6 +302,9 @@ public class Obstacle {
         return snapshot;
     }
 
+    /**
+     * Removes every obstacle from the board.
+     */
     public void reset() {
         obstacles.clear();
     }
