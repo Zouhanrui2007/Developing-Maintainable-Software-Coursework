@@ -199,7 +199,7 @@ Some layouts can still pass these checks without leaving a route that fills the 
 
 ## Testing
 
-The 11 JUnit tests passed with JDK 23. Run them with `mvn test`. They cover
+The 13 JUnit tests passed with JDK 23. Run them with `mvn test`. They cover
 scoring, win targets, restarting, silver-coin obstacle placement,
 direction changes and blue-coin wrapping.
 
