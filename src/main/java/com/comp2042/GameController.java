@@ -12,6 +12,10 @@ import javafx.util.Duration;
 import java.awt.Point;
 import java.util.Random;
 
+/**
+ * Coordinates the single-player game loop: snake movement, coin collection,
+ * props, pause handling and scoring.
+ */
 public class GameController {
     private Snake snake;
     private Coin coin;
@@ -30,10 +34,32 @@ public class GameController {
     private KeyCode key = KeyCode.LEFT;
     private boolean keyPressed = false;
 
+    /**
+     * Creates a controller without audio or high-score support.
+     *
+     * @param snake     the snake
+     * @param coin      the current coin
+     * @param game      the game state
+     * @param gameView  the view to draw
+     * @param obstacle  the board obstacles
+     * @param stage     the game window
+     */
     public GameController(Snake snake, Coin coin, Game game, GameView gameView, Obstacle obstacle, Stage stage) {
         this(snake, coin, game, gameView, obstacle, stage, null, null);
     }
 
+    /**
+     * Creates a controller with audio and high-score support.
+     *
+     * @param snake         the snake
+     * @param coin          the current coin
+     * @param game          the game state
+     * @param gameView      the view to draw
+     * @param obstacle      the board obstacles
+     * @param stage         the game window
+     * @param audio         the audio player, may be null
+     * @param highestScores the high-score store, may be null
+     */
     GameController(Snake snake, Coin coin, Game game, GameView gameView, Obstacle obstacle, Stage stage,
                    GameAudio audio, HighestScores highestScores) {
         this.snake = snake;
@@ -50,20 +76,29 @@ public class GameController {
         props = game.isPowerUp() ? new PropManager(random, System::nanoTime) : null;
         gameView.setPropManager(props, inventory);
         if (stage != null) {
-            stage.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> stopRound());
+            stage.addEventHandler(WindowEvent.WINDOW_HIDDEN, _ -> stopRound());
         }
         animation.setCycleCount(Animation.INDEFINITE);
         animation.setRate(game.getSpeed());
     }
 
+    @SuppressWarnings("this-escape") // the handler is stored privately and only runs after construction
     private final Timeline animation = new Timeline(
-            new KeyFrame(Duration.seconds(1), event -> advanceTurn()));
+            new KeyFrame(Duration.seconds(1), _ -> advanceTurn()));
 
+    /**
+     * Attaches the pause menu and wires up its actions.
+     *
+     * @param pauseMenu the pause menu controller
+     */
     void setPauseMenu(PauseMenuController pauseMenu) {
         this.pauseMenu = pauseMenu;
         pauseMenu.setActions(this::resumeGame, this::returnToMainMenu);
     }
 
+    /**
+     * Advances the game by one tick: move, collect, win or lose.
+     */
     void advanceTurn() {
         if (snake.getDead() || roundWin()) {
             return;
@@ -122,12 +157,23 @@ public class GameController {
         gameView.updateScoreLabel();
     }
 
+    /**
+     * Returns whether the current round has been won.
+     *
+     * @return true when the round is won
+     */
     private boolean roundWin() {
         // wait for the snake to fill the board if it is still regrowing after a revive
         return !snake.getDead() && game.gameWin()
                 && (game.getLevel() != Level.CLASSIC || snake.getLength() == snake.getTargetLength());
     }
 
+    /**
+     * Uses the hammer to break the obstacle at the given cell.
+     *
+     * @param position the cell to break
+     * @return true when an obstacle was broken
+     */
     private boolean breakObstacle(Point position) {
         if (props == null) {
             return false;
@@ -145,6 +191,11 @@ public class GameController {
         return true;
     }
 
+    /**
+     * Revives the snake using a saved heart.
+     *
+     * @return true when the snake was revived
+     */
     private boolean reviveWithHeart() {
         int length = game.getLevel() == Level.CLASSIC ? snake.getTargetLength() : 2;
         if (props == null || !inventory.extraLife().revive(snake, length)) {
@@ -160,6 +211,11 @@ public class GameController {
         return true;
     }
 
+    /**
+     * Stops the round and records the result.
+     *
+     * @param win whether the round was won
+     */
     private void finishRound(boolean win) {
         animation.stop();
         saveHighestScore();
@@ -169,6 +225,11 @@ public class GameController {
         }
     }
 
+    /**
+     * Handles a key press: direction changes, pause and restart.
+     *
+     * @param event the key event
+     */
     public void handle(KeyEvent event) {
         KeyCode code = event.getCode();     // avoid gameplay shortcuts when pause menu is opened
         if (pauseMenu != null && pauseMenu.isVisible()) {
@@ -216,6 +277,9 @@ public class GameController {
         }
     }
 
+    /**
+     * Resumes a paused round.
+     */
     private void resumeGame() {     // resume only a paused timer so unstarted round stay
         if (animation.getStatus() == Animation.Status.PAUSED) {
             if (props != null) {
@@ -228,10 +292,19 @@ public class GameController {
         }
     }
 
+    /**
+     * Closes the game window to return to the main menu.
+     */
     private void returnToMainMenu() {
         stage.close();
     }
 
+    /**
+     * Returns whether the given key is a valid, non-reversing direction.
+     *
+     * @param key the candidate direction key
+     * @return true when the key is valid
+     */
     private boolean valKey(KeyCode key) {
         if (!key.isArrowKey()) {
             return false;
@@ -245,6 +318,9 @@ public class GameController {
         return false;
     }
 
+    /**
+     * Resets the round with a fresh snake, coin and score.
+     */
     private void reset() {
 
         animation.jumpTo(Duration.ZERO);
@@ -268,6 +344,9 @@ public class GameController {
         gameView.drawGrid(coin, snake, obstacle, gameView.gc);
     }
 
+    /**
+     * Stops the round timer and saves the score.
+     */
     private void stopRound() {
         animation.stop();
         saveHighestScore();
@@ -277,12 +356,18 @@ public class GameController {
         }
     }
 
+    /**
+     * Records the current score as the highest score.
+     */
     private void saveHighestScore() {
         if (highestScores != null) {
             gameView.setBestScore(highestScores.record(Level.CLASSIC.name(), game.getScorePoints()));
         }
     }
 
+    /**
+     * Clears the props on the board and in the inventory.
+     */
     private void resetProps() {
         if (props != null) {
             // clear both the props on the board and the ones the player picked up
@@ -291,13 +376,19 @@ public class GameController {
         }
     }
 
+    /**
+     * Applies the collected coin's effect and awards its points.
+     */
     private void powerCoin() {
         animation.setRate(game.getSpeed() + coin.getSpeedBonus());
         snake.ignoreBorders(false);
-        coin.onCollected(snake, game, obstacle, props == null ? position -> false : props::hasDropAt);
+        coin.onCollected(snake, game, obstacle, props == null ? _ -> false : props::hasDropAt);
         game.addPoints(coin.getPoints());
     }
 
+    /**
+     * Spawns a new coin on a free cell.
+     */
     private void newCoin() {
         //I do not want it appear in level because it may lead to the change of obstacle
         boolean allowSilver = game.getLevel() == Level.CLASSIC && obstacle.getObstacleCount() == 0;

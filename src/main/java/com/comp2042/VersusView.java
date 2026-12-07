@@ -19,6 +19,9 @@ import javafx.stage.Stage;
 import java.awt.Point;
 import java.util.List;
 
+/**
+ * Renders the versus board: snakes, coins, scores, clock and result.
+ */
 final class VersusView {
     private static final int CELL_SIZE = 20;
     private static final Color BOARD_COLOR = Color.web("#feffe4");
@@ -30,6 +33,7 @@ final class VersusView {
     private final Label clock = new Label();
     private final Label highestScore = new Label();
     private final Label result = GameWindow.resultLabel("");
+    private final Label startHint = GameWindow.resultLabel("Space to start");
     private final String firstControls;
     private final String secondControls;
     private final Skin firstSkin = new Skin(loadSprite("snakehead.png"), loadSprite("snakebody.png"),
@@ -40,6 +44,13 @@ final class VersusView {
             tint(firstSkin.corner()), tint(firstSkin.tail()));
 
 
+    /**
+     * Creates the versus board and score labels.
+     *
+     * @param boardSize       the board width and height in cells
+     * @param swappedControls whether player one uses the arrow keys
+     * @param robotOpponent   whether the second player is the robot
+     */
     VersusView(int boardSize, boolean swappedControls, boolean robotOpponent) {
         // build the board and score labels and clock
         firstControls = swappedControls ? "Arrows" : "WASD";
@@ -66,26 +77,63 @@ final class VersusView {
 
         VBox header = new VBox(4, scores, highestScore);
         header.setAlignment(Pos.CENTER);
-        root = new StackPane(GameWindow.createLayout(header, board), result);
+        startHint.setId("versusStartHint");
+        startHint.setStyle("-fx-font-size: 28;");
+        root = new StackPane(GameWindow.createLayout(header, board), result, startHint);
     }
 
+    /**
+     * Creates the scene for the given stage.
+     *
+     * @param stage the match window
+     * @return the scene
+     */
     Scene createScene(Stage stage) {
         return new GameWindow(stage).createScene(root, board.getWidth(), board.getHeight());
     }
 
+    /**
+     * Returns the root container that also holds the pause menu.
+     *
+     * @return the root
+     */
     StackPane getRoot() {   // provide the container where the controller adds the pause menu
         return root;
     }
 
+    /**
+     * Updates the highest score label.
+     *
+     * @param score the highest score
+     */
     void setHighestScore(int score) {
         highestScore.setText("Highest Score: " + score);
     }
 
+    /**
+     * Shows or hides the match result.
+     *
+     * @param text the result text, empty to hide
+     */
     void setResult(String text) {
         result.setText(text);
         result.setVisible(!text.isEmpty());
     }
 
+    /**
+     * Shows or hides the space key prompt before the match.
+     *
+     * @param visible whether the prompt should be visible
+     */
+    void showStartHint(boolean visible) {
+        startHint.setVisible(visible);
+    }
+
+    /**
+     * Draws the full match state and refreshes the labels.
+     *
+     * @param match the match state
+     */
     void draw(VersusMatch match) {  // draw both snakes and coins and refresh the scores and time
         GraphicsContext graphics = board.getGraphicsContext2D();
         graphics.setFill(BOARD_COLOR);
@@ -105,7 +153,7 @@ final class VersusView {
         }
 
         PropManager props = match.getProps();
-        GameView.drawProps(graphics, props, CELL_SIZE, 2);
+        GameView.drawProps(graphics, props, CELL_SIZE);
         graphics.setImageSmoothing(false);
         VersusMatch.Player first = match.getFirst();
         VersusMatch.Player second = match.getSecond();
@@ -120,6 +168,15 @@ final class VersusView {
     }
 
     // show the hammer time and saved hearts under each player's score
+    /**
+     * Builds the score text for one player.
+     *
+     * @param name     the player label
+     * @param controls the controls label
+     * @param player   the player
+     * @param now      the current game time in nanoseconds
+     * @return the score text
+     */
     private static String scoreText(String name, String controls, VersusMatch.Player player, long now) {
         String score = name + " " + player.getScore() + "  " + controls;
         long hammerTime = player.getHammerSeconds(now);
@@ -131,6 +188,13 @@ final class VersusView {
     }
 
 
+    /**
+     * Draws one snake from tail to head.
+     *
+     * @param graphics the graphics context
+     * @param player   the player
+     * @param skin     the player's sprites
+     */
     private void drawSnake(GraphicsContext graphics, VersusMatch.Player player, Skin skin) {
         // draw one snake from tail to head during  respawn flash
         List<VersusMatch.Cell> cells = player.getBody();
@@ -154,6 +218,15 @@ final class VersusView {
     }
 
         // choose a straight or corner sprite using the cells on either side
+    /**
+     * Draws a straight or corner body segment.
+     *
+     * @param graphics the graphics context
+     * @param skin     the player's sprites
+     * @param cell     the cell to draw
+     * @param previous the cell toward the tail
+     * @param next     the cell toward the head
+     */
     private void drawBody(GraphicsContext graphics, Skin skin, VersusMatch.Cell cell,
                           VersusMatch.Cell previous, VersusMatch.Cell next) {
         int towardTail = direction(cell, previous);
@@ -168,6 +241,13 @@ final class VersusView {
     }
 
 
+    /**
+     * Returns the rotation angle between two cells.
+     *
+     * @param from the starting cell
+     * @param to   the ending cell
+     * @return the angle in degrees
+     */
     private int direction(VersusMatch.Cell from, VersusMatch.Cell to) {
         // convert the direction between two cells into a rotation
         int dx = to.x() - from.x();
@@ -180,6 +260,14 @@ final class VersusView {
     }
 
 
+    /**
+     * Draws a rotated sprite centred on a cell.
+     *
+     * @param graphics the graphics context
+     * @param image    the sprite
+     * @param cell     the cell
+     * @param angle    the rotation in degrees
+     */
     private void drawSprite(GraphicsContext graphics, Image image, VersusMatch.Cell cell, int angle) {
         // rotate one sprite around its cell center and restore the canvas settings
         graphics.save();
@@ -190,12 +278,24 @@ final class VersusView {
     }
 
 
+    /**
+     * Loads a sprite from the game resources.
+     *
+     * @param filename the sprite file name
+     * @return the sprite image
+     */
     private static Image loadSprite(String filename) {
         // load a sprite from the existing game resources
         return new Image("resources/views/res/" + filename);
     }
 
 
+    /**
+     * Returns a tinted copy of a sprite for the second player.
+     *
+     * @param original the sprite to tint
+     * @return the tinted sprite
+     */
     private static Image tint(Image original) { // make a tinted copy without changing the original sprite
         ImageView image = new ImageView(original);
         image.setEffect(new ColorAdjust(0.9, 0, 0, 0));
@@ -204,6 +304,14 @@ final class VersusView {
         return image.snapshot(settings, null);
     }
 
+    /**
+     * The four sprites used to draw one player.
+     *
+     * @param head   the head sprite
+     * @param body   the body sprite
+     * @param corner the corner sprite
+     * @param tail   the tail sprite
+     */
     private record Skin(Image head, Image body, Image corner, Image tail) {
         // keep four sprites for one player together
     }

@@ -9,6 +9,9 @@ import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
 
+/**
+ * The versus game model: two snakes, coins, collisions and a match clock.
+ */
 final class VersusMatch {
     static final int BOARD_SIZE = 20;
     static final int TURN_MILLIS = 25; // update the match clock every 25 milliseconds
@@ -32,6 +35,11 @@ final class VersusMatch {
     private final PropManager props = new PropManager(random,
             () -> TimeUnit.MILLISECONDS.toNanos((long) (MATCH_TURNS - turnsLeft) * TURN_MILLIS));
 
+    /**
+     * Creates a match with two snakes and two coins on a fresh board.
+     *
+     * @param robotOpponent whether the second player is the robot
+     */
     VersusMatch(boolean robotOpponent) { // place snakes and two coins on a fresh board
         robot = robotOpponent ? new Robot() : null;
         first.placeAtStart();
@@ -41,40 +49,80 @@ final class VersusMatch {
     }
 
 
+    /**
+     * Returns the first player.
+     *
+     * @return player one
+     */
     Player getFirst() { // give the controller to player1
         return first;
     }
 
 
+    /**
+     * Returns the second player.
+     *
+     * @return player two
+     */
     Player getSecond() {    // give the controller to player2
         return second;
     }
 
 
+    /**
+     * Returns a copy of the current coin positions.
+     *
+     * @return the coins by cell
+     */
     Map<Cell, Coin> getCoins() { // give the view a copy of current coin positions
         return Map.copyOf(coins);
     }
 
+    /**
+     * Returns a copy of the obstacle positions.
+     *
+     * @return the obstacle cells
+     */
     List<Point> getObstacles() { // give the view a copy of the obstacle positions
         return obstacles.getObstacles();
     }
 
+    /**
+     * Returns the prop manager for this match.
+     *
+     * @return the prop manager
+     */
     PropManager getProps() {
         return props;
     }
 
 
+    /**
+     * Returns the whole seconds remaining in the match.
+     *
+     * @return the seconds left, rounded up
+     */
     int getSecondsLeft() {
         // round up the remaining turns so the clock only shows zero when time is up
         return (turnsLeft + TURNS_PER_SECOND - 1) / TURNS_PER_SECOND;
     }
 
 
+    /**
+     * Returns whether the match has run out of turns.
+     *
+     * @return true when the match is over
+     */
     boolean isFinished() {  // check whether the match has run out of turns
         return turnsLeft == 0;
     }
 
 
+    /**
+     * Advances the match by one turn and refreshes the coins.
+     *
+     * @return true when either player collected a coin this turn
+     */
     boolean advanceTurn() {    // replace coins and advance the clock
         if (isFinished()) {
             return false;
@@ -113,6 +161,12 @@ final class VersusMatch {
     }
 
     // choose a robot direction after the normal movement timer allows a step
+    /**
+     * Chooses the robot's move for this turn.
+     *
+     * @param firstMove the first player's planned move
+     * @return the robot's move
+     */
     private Move planRobotMove(Move firstMove) {
         // let the robot plan through walls while its hammer is active
         var occupied = new HashSet<>(first.body);
@@ -134,6 +188,15 @@ final class VersusMatch {
         return second.moveInDirection(coins, second.nextDirection);
     }
 
+    /**
+     * Returns whether the given move crashes into a wall, border or snake.
+     *
+     * @param move         the move to check
+     * @param player       the moving player
+     * @param opponent     the other player
+     * @param opponentMove the other player's planned move
+     * @return true when the move crashes
+     */
     private boolean crashes(Move move, Player player, Player opponent, Move opponentMove) {
         if (move == null) { // check  the next head position hits anything
             return false;
@@ -145,10 +208,19 @@ final class VersusMatch {
     }
 
 
+    /**
+     * Applies a move, awarding coins and props or applying the death penalty.
+     *
+     * @param player the moving player
+     * @param move   the planned move, may be null
+     * @param crash  whether the move crashes
+     * @return the coin collected, or null
+     */
     private Coin applyMove(Player player, Move move, boolean crash) {
         if (crash) {    // apply collision result or move the snake and award points for a coin
             // spend one heart to skip this death penalty
-            if (!player.inventory.extraLife().consume()) {
+            boolean skippedPenalty = player.inventory.extraLife().consume();
+            if (!skippedPenalty) {
                 player.score = Math.max(0, player.score - DEATH_PENALTY);
             }
             player.body.clear();
@@ -178,29 +250,57 @@ final class VersusMatch {
         return null;
     }
 
+    /**
+     * Adds obstacles when the given coin is silver.
+     *
+     * @param coin the collected coin
+     */
     private void addSilverObstacles(Coin coin) {
         if (coin instanceof SilverCoin silver) {
             // keep new obstacles away from both snakes, coins and spawn areas
-            obstacles.newObstacles(silver.randomObstacleCount(),
+            obstacles.newObstacles(silver.randomObstacleCount(BOARD_SIZE * BOARD_SIZE),
                     position -> reservedForMatch(position) || props.hasDropAt(position));
         }
     }
 
+    /**
+     * Returns whether the given cell is reserved in a versus match.
+     *
+     * @param position the cell to check
+     * @return true when the cell is reserved
+     */
     private boolean reservedForMatch(Point position) {
         Cell cell = new Cell(position.x, position.y);
         return occupiedBySnakeOrCoin(cell) || first.protectsStart(cell) || second.protectsStart(cell);
     }
 
+    /**
+     * Returns whether a snake or coin occupies the given cell.
+     *
+     * @param cell the cell to check
+     * @return true when the cell is occupied
+     */
     private boolean occupiedBySnakeOrCoin(Cell cell) {
         return first.body.contains(cell) || second.body.contains(cell) || coins.containsKey(cell);
     }
 
+    /**
+     * Rolls for a prop after the given coin is collected.
+     *
+     * @param coin the collected coin, may be null
+     */
     private void spawnProp(Coin coin) {
         if (coin != null) {
             props.spawnAfterCoin(BOARD_SIZE, BOARD_SIZE, obstacles, this::reservedForMatch);
         }
     }
 
+    /**
+     * Respawns a crashed player when its starting cells are free.
+     *
+     * @param player   the player to respawn
+     * @param opponent the other player
+     */
     private void tryRespawn(Player player, Player opponent) {
         // wait until starting cells are free before starting
         if (player.body.isEmpty() && !opponent.body.contains(player.startHead)
@@ -213,6 +313,11 @@ final class VersusMatch {
         }
     }
 
+    /**
+     * Keeps two coins on the board, spawning replacements as needed.
+     *
+     * @param powerUp whether special coins are enabled
+     */
     private void fillCoins(boolean powerUp) {      // avoid putting two coins in the same cell
         if (coins.size() == COIN_COUNT) {
             return;
@@ -227,16 +332,35 @@ final class VersusMatch {
         }
     }
 
+    /**
+     * A board cell.
+     *
+     * @param x the column
+     * @param y the row
+     */
     record Cell(int x, int y) {
+        /**
+         * Returns whether the cell is inside the board.
+         *
+         * @return true when the cell is on the board
+         */
         boolean isOnBoard() {
             return x >= 0 && x < BOARD_SIZE && y >= 0 && y < BOARD_SIZE;
         }
 
+        /**
+         * Converts the cell to an AWT point.
+         *
+         * @return the point
+         */
         Point toPoint() {
             return new Point(x, y);
         }
     }
 
+    /**
+     * The four movement directions.
+     */
     enum Direction {
         UP(0, -1), DOWN(0, 1), LEFT(-1, 0), RIGHT(1, 0);
 
@@ -244,16 +368,35 @@ final class VersusMatch {
         private final int dy;
 
 
+        /**
+         * Stores the cell offset for the direction.
+         *
+         * @param dx the column offset
+         * @param dy the row offset
+         */
         Direction(int dx, int dy) { // store how far the snake moves along each axis in one turn
             this.dx = dx;
             this.dy = dy;
         }
 
+        /**
+         * Returns whether this direction is the reverse of the given one.
+         *
+         * @param direction the direction to compare
+         * @return true when the directions are opposite
+         */
         boolean isOppositeTo(Direction direction) {
             return dx == -direction.dx && dy == -direction.dy;
         }
 
         // find the next cell using the same border rule for both players
+        /**
+         * Returns the next cell when moving in this direction.
+         *
+         * @param head         the current head cell
+         * @param wrapsBorders whether the snake wraps around the borders
+         * @return the next cell
+         */
         Cell nextCell(Cell head, boolean wrapsBorders) {
             Cell next = new Cell(head.x() + dx, head.y() + dy);
             if (wrapsBorders) {
@@ -265,10 +408,20 @@ final class VersusMatch {
     }
 
 
+    /**
+     * A planned move result.
+     *
+     * @param head     the next head cell
+     * @param eatsCoin whether the move reaches a coin
+     * @param keepsTail whether the tail stays in place this turn
+     */
     private record Move(Cell head, boolean eatsCoin, boolean keepsTail) {
         // keep the planned result so both moves can be checked
     }
 
+    /**
+     * One player in a versus match, including its snake and inventory.
+     */
     static final class Player {
         private final Cell startHead;
         private final Cell startTail;
@@ -285,6 +438,12 @@ final class VersusMatch {
         private Direction nextDirection;
 
 
+        /**
+         * Creates a player starting at the given head cell.
+         *
+         * @param startHead      the starting head cell
+         * @param startDirection the starting direction
+         */
         private Player(Cell startHead, Direction startDirection) {
             // save starting direction, find the tail cell behind the head
             this.startHead = startHead;
@@ -292,28 +451,59 @@ final class VersusMatch {
             startTail = new Cell(startHead.x() - startDirection.dx, startHead.y() - startDirection.dy);
         }
 
+        /**
+         * Returns a copy of the player's body cells.
+         *
+         * @return the body cells
+         */
         List<Cell> getBody() {
             return List.copyOf(body);
         }
 
 
+        /**
+         * Returns the player's current score.
+         *
+         * @return the score
+         */
         int getScore() {    // return the current score after coin rewards and collision penalties
             return score;
         }
 
+        /**
+         * Returns the number of saved hearts.
+         *
+         * @return the heart count
+         */
         int getHearts() {
             return inventory.extraLife().getLives();
         }
 
+        /**
+         * Returns the whole seconds of hammer time remaining.
+         *
+         * @param now the current game time in nanoseconds
+         * @return the remaining seconds, rounded up
+         */
         long getHammerSeconds(long now) {
             return inventory.hammer().secondsLeft(now);
         }
 
+        /**
+         * Returns whether the snake is flashing during its respawn cooldown.
+         *
+         * @return true when the snake should flash
+         */
         boolean isFlashing() {
             return cooldown > 0 && (RESPAWN_TURNS - cooldown) % TURNS_PER_SECOND < FLASH_TURNS;
         }   //snake for the first two turns of each cooldown second
 
 
+        /**
+         * Queues one direction change per turn.
+         *
+         * @param next the new direction
+         */
         void turn(Direction next) { // accept change of direction per turn
             if (cooldown == 0 && !body.isEmpty() && nextDirection == direction
                     && !next.isOppositeTo(direction)) {
@@ -321,6 +511,9 @@ final class VersusMatch {
             }
         }
 
+        /**
+         * Reduces the respawn cooldown by one turn.
+         */
         private void countDown() {
             // reduce player's respawn cooldown by one turn
             if (cooldown > 0) {
@@ -329,6 +522,12 @@ final class VersusMatch {
         }
 
 
+        /**
+         * Plans this player's move for the turn.
+         *
+         * @param coins the current coins
+         * @return the planned move, or null when the snake cannot move
+         */
         private Move planMove(Map<Cell, Coin> coins) {
             // predict next head cell and tail movement without changing board
             if (body.isEmpty() || !readyToMove()) {
@@ -337,6 +536,13 @@ final class VersusMatch {
             return moveInDirection(coins, nextDirection);
         }
 
+        /**
+         * Builds the move made when heading in the given direction.
+         *
+         * @param coins     the current coins
+         * @param direction the direction
+         * @return the move
+         */
         private Move moveInDirection(Map<Cell, Coin> coins, Direction direction) {
             Cell next = direction.nextCell(body.getLast(), wrapsBorders);
             boolean eatsCoin = coins.containsKey(next);
@@ -344,6 +550,11 @@ final class VersusMatch {
             // keep the tail in place while growing into recorded length
         }
 
+        /**
+         * Returns whether the snake has accumulated enough speed to move.
+         *
+         * @return true when the snake should move
+         */
         private boolean readyToMove() {
             if (cooldown > 0) {
                 countDown();
@@ -359,17 +570,33 @@ final class VersusMatch {
             return true;
         }
 
+        /**
+         * Returns whether the cell is close to the player's starting cells.
+         *
+         * @param cell the cell to check
+         * @return true when the cell is protected
+         */
         private boolean protectsStart(Cell cell) {
             // leave enough room for the snake to move after respawning
             return Math.abs(cell.x() - startHead.x()) + Math.abs(cell.y() - startHead.y()) <= 1;
         }
 
+        /**
+         * Returns whether the given cell is part of the snake's body.
+         *
+         * @param cell the cell to check
+         * @param move the planned move
+         * @return true when the cell is blocked
+         */
         private boolean blocks(Cell cell, Move move) {
             // allow entry into the tail cell only if it will move away this turn
             int firstBlocked = move != null && !move.keepsTail() ? 1 : 0;
             return body.lastIndexOf(cell) >= firstBlocked;
         }
 
+        /**
+         * Places the snake at its starting cells and resets its effects.
+         */
         private void placeAtStart() {   // place the head and tail at the start and reset the direction
             body.add(startTail);
             body.add(startHead);

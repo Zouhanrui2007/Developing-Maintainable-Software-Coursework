@@ -4,25 +4,39 @@ import javafx.scene.image.Image;
 
 import java.awt.Point;
 
-public class GoldCoin extends Coin {    //gold coin is a type of coin
-    private static final int POINT_VALUE = 15;  //set static value of 15 point
+/**
+ * A coin that awards more points than a standard coin.
+ */
+public class GoldCoin extends Coin {
+    private static final int POINT_VALUE = 15;
     private final Image goldImage = new Image("resources/views/res/goldcoin.png");
 
-    public GoldCoin(int width, int height, Snake snake, Obstacle obstacle) {
-        super(width, height, snake, obstacle);
-    }
-
+    /**
+     * Creates a gold coin at the given cell.
+     *
+     * @param position the cell occupied by the coin
+     */
     GoldCoin(Point position) {
         super(position);
     }
 
+    /**
+     * Returns the gold coin's sprite.
+     *
+     * @return the gold coin image
+     */
     @Override
     public Image getImage() {
         return goldImage;
     }
 
+    /**
+     * Returns the point value of the gold coin.
+     *
+     * @return the point value
+     */
     @Override
-    public int getPoints() {    //define point value = 15
+    public int getPoints() {
         return POINT_VALUE;
     }
 }

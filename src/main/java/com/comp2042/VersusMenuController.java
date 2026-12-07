@@ -10,7 +10,10 @@ import javafx.stage.Stage;
 
 import java.io.IOException;
 
-public class VersusMenuController {     //I want add another game mode which allow two people play together
+/**
+ * Controller for the versus setup menu.
+ */
+public class VersusMenuController {
     @FXML
     private RadioButton swappedControls;
     @FXML
@@ -20,6 +23,11 @@ public class VersusMenuController {     //I want add another game mode which all
     private Scene mainMenuScene;
 
     // load the versus setup screen into the existing main window
+    /**
+     * Shows the versus setup menu on the given stage.
+     *
+     * @param mainStage the main window
+     */
     static void show(Stage mainStage) {
         FXMLLoader loader = new FXMLLoader(VersusMenuController.class.getResource("/resources/views/VersusMenu.fxml"));
         try {
@@ -28,7 +36,7 @@ public class VersusMenuController {     //I want add another game mode which all
             controller.mainStage = mainStage;       // save the main menu so the back button can return to it
             controller.mainMenuScene = mainStage.getScene();
             GameAudio audio = Main.getViewManager().getAudio();
-            view.addEventFilter(ActionEvent.ACTION, event -> audio.playClick());
+            view.addEventFilter(ActionEvent.ACTION, _ -> audio.playClick());
             mainStage.setScene(new Scene(view));
         } catch (IOException exception) {
             throw new IllegalStateException("Could not load the versus menu", exception);
@@ -36,6 +44,9 @@ public class VersusMenuController {     //I want add another game mode which all
     }
 
     // open the match window using the keyboard layout selected in the menu
+    /**
+     * Opens the match window using the selected keyboard layout.
+     */
     @FXML
     private void startMatch() {
         ViewManager viewManager = Main.getViewManager();
@@ -46,7 +57,7 @@ public class VersusMenuController {     //I want add another game mode which all
         VersusController controller = new VersusController(swappedControls.isSelected(),
                 robotOpponent.isSelected(), matchStage, audio, viewManager.getHighestScores());
         matchStage.setScene(controller.getScene());     // stop the match and open main menu as window closes
-        matchStage.setOnHidden(event -> {
+        matchStage.setOnHidden(_ -> {
             controller.stop();
             back();
             mainStage.show();
@@ -59,6 +70,9 @@ public class VersusMenuController {     //I want add another game mode which all
     }
 
     // restore the main menu so its previous selections are kept
+    /**
+     * Returns to the main menu.
+     */
     @FXML
     private void back() {
         mainStage.setScene(mainMenuScene);

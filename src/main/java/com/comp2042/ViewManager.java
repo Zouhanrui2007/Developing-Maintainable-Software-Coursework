@@ -11,6 +11,10 @@ import javafx.stage.Stage;
 import java.io.IOException;
 import java.nio.file.Path;
 
+/**
+ * Owns the primary stage and shared audio and high-score resources, and
+ * switches between the menu and the game windows.
+ */
 public class ViewManager {
 
     private final Stage primaryStage;
@@ -23,10 +27,18 @@ public class ViewManager {
 
     private final Image snakeLogo = new Image("resources/views/res/SnakeLogoWhite.png");
 
+    /**
+     * Creates the view manager for the primary stage.
+     *
+     * @param primaryStage the main window
+     */
     public ViewManager(Stage primaryStage) {
         this.primaryStage = primaryStage;
     }
 
+    /**
+     * Loads the fonts and shows the main menu.
+     */
     public void initializeMainMenu() {
         loadFont("SFPixelate.ttf");
         loadFont("SFPixelateShaded-Bold.ttf");
@@ -41,7 +53,7 @@ public class ViewManager {
         }
 
         // play the button sound before a menu action can change the scene
-        root.addEventFilter(ActionEvent.ACTION, event -> audio.playClick());
+        root.addEventFilter(ActionEvent.ACTION, _ -> audio.playClick());
         Scene mainScene = new Scene(root);
 
         primaryStage.setScene(mainScene);
@@ -52,6 +64,11 @@ public class ViewManager {
         audio.playMenu();
     }
 
+    /**
+     * Loads a font from the resources.
+     *
+     * @param file the font file name
+     */
     private void loadFont(String file) {
         try (var stream = ViewManager.class.getResourceAsStream("/resources/views/res/" + file)) {
             if (stream != null) {
@@ -63,18 +80,36 @@ public class ViewManager {
         }
     }
 
+    /**
+     * Returns the primary stage.
+     *
+     * @return the primary stage
+     */
     public Stage getPrimaryStage() {
         return primaryStage;
     }
 
+    /**
+     * Returns the shared audio player.
+     *
+     * @return the audio player
+     */
     GameAudio getAudio() {
         return audio;
     }
 
+    /**
+     * Returns the shared high-score store.
+     *
+     * @return the high-score store
+     */
     HighestScores getHighestScores() {
         return highestScores;
     }
 
+    /**
+     * Creates a new game window.
+     */
     public void initGameStage() {
         gameStage = new Stage();
         gameStage.setTitle("Snake Game");
@@ -82,6 +117,11 @@ public class ViewManager {
         gameStage.setResizable(false);
     }
 
+    /**
+     * Returns the current game window.
+     *
+     * @return the game window
+     */
     public Stage getGameStage() {
         return gameStage;
     }

@@ -2,6 +2,10 @@ package com.comp2042;
 
 import java.awt.Point;
 
+/**
+ * The playable levels, each with a display name, a coin target and a preset
+ * obstacle layout.
+ */
 enum Level {
     CLASSIC("Classic", 0),
     LEVEL_1("Level 1", 8),
@@ -16,14 +20,29 @@ enum Level {
         this.coinTarget = coinTarget;
     }
 
+    /**
+     * Returns the level's display name.
+     *
+     * @return the display name
+     */
     String getName() {
         return name;
     }
 
+    /**
+     * Returns the number of coins required to win the level.
+     *
+     * @return the coin target
+     */
     int getCoinTarget() {
         return coinTarget;
     }
 
+    /**
+     * Fills the obstacle board with the level's preset layout.
+     *
+     * @param obstacle the obstacle board to fill
+     */
     void addObstacles(Obstacle obstacle) {
         switch (this) {
             case CLASSIC -> {
