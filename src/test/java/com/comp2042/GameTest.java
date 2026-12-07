@@ -102,6 +102,58 @@ class GameTest {
     }
 
     @Test
+    void numberedLevelsWinAfterCollectingEnoughCoins() throws Exception {
+        onFxThread(() -> {
+            assertLevelWinAfter(Level.LEVEL_1, 8);
+            assertLevelWinAfter(Level.LEVEL_2, 12);
+            assertLevelWinAfter(Level.LEVEL_3, 16);
+        });
+    }
+
+    @Test
+    void hammerBreaksWallsUntilExpiryAndHeartRevivesOnce() throws Exception {
+        onFxThread(() -> {
+            Obstacle obstacles = new Obstacle(5, 5);
+            Snake snake = new Snake(5, 5, false, obstacles);
+            Point start = snake.getHead();
+            Point firstWall = new Point(1, 2);
+            Point secondWall = new Point(0, 2);
+            assertTrue(obstacles.addObstacle(firstWall));
+            assertTrue(obstacles.addObstacle(secondWall));
+
+            Hammer hammer = new Hammer();
+            Heart heart = new Heart();
+            long pickupTime = TimeUnit.SECONDS.toNanos(2);
+            long expiryTime = pickupTime + TimeUnit.SECONDS.toNanos(8);
+            hammer.collect(pickupTime);
+            heart.collect();
+
+            // move through one wall just before the hammer expires
+            snake.move('L', cell -> hammer.breakObstacle(obstacles, cell, expiryTime - 1, false));
+            assertFalse(snake.getDead());
+            assertEquals(firstWall, snake.getHead());
+            assertFalse(obstacles.contains(firstWall));
+
+            // the next wall stays in place once the hammer has expired
+            snake.move('L', cell -> hammer.breakObstacle(obstacles, cell, expiryTime, false));
+            assertTrue(snake.getDead());
+            assertTrue(obstacles.contains(secondWall));
+            assertTrue(heart.revive(snake, 2));
+            assertFalse(snake.getDead());
+            assertEquals(start, snake.getHead());
+            assertEquals(0, heart.getLives());
+
+            // hit the remaining wall again after using the only heart
+            snake.move('L');
+            snake.ateCoin(null);
+            snake.move('L');
+            assertTrue(snake.getDead());
+            assertFalse(heart.revive(snake, 2));
+            assertTrue(snake.getDead());
+        });
+    }
+
+    @Test
     void silverCoinDoesNotPlaceWallsInTheMiddleOfOneRowBoard() throws Exception {
         onFxThread(() -> {
             Game game = new Game(5, 1, true, 'N');
@@ -212,6 +264,28 @@ class GameTest {
         assertTrue(snake.ateCoin(coin));
         coin.onCollected(snake, game, obstacles);
         game.incScore();
+    }
+
+    private static void assertLevelWinAfter(Level level, int expectedCoins) {
+        Game game = new Game(20, 20, true, 'N', level);
+        Obstacle obstacles = new Obstacle(20, 20);
+        level.addObstacles(obstacles);
+        Snake snake = new Snake(20, 20, false, obstacles);
+
+        // follow a clear route left to the edge then down and right
+        for (int collected = 0; collected < expectedCoins; collected++) {
+            assertFalse(game.gameWin(), level + " ended after " + collected + " coins");
+            Point head = snake.getHead();
+            if (head.y == 11) {
+                collectCoin(game, obstacles, snake, 'R', new Coin(new Point(head.x + 1, head.y)));
+            } else if (head.x == 0) {
+                collectCoin(game, obstacles, snake, 'D', new Coin(new Point(head.x, head.y + 1)));
+            } else {
+                collectCoin(game, obstacles, snake, 'L', new Coin(new Point(head.x - 1, head.y)));
+            }
+        }
+        assertEquals(expectedCoins, game.getCoinsCollected());
+        assertTrue(game.gameWin(), level + " should end after " + expectedCoins + " coins");
     }
 
     private static void assertFirstWinAfter(Game game, int expectedCoins) {
